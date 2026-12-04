@@ -11,7 +11,8 @@
     "rpcNote": "Free public endpoints, tested 2026-12-05 with eth_getLogs on the PoolManager Initialize topic and eth_getStorageAt at older blocks. 'archiveState' matters for anvil forks: a non-archive RPC only serves the last ~100-1,000 blocks, so a fork from it breaks after a minute or two on 1 s / 2 s chains.",
     "initializeTopic0": "0xdd466e674ea557f56295e2d0218a125ea4b4f0f6f3307b95f85e6110838d6438",
     "swapTopic0": "0x40e9cecb9f5f1f1c5b9c97dec2917b7ee92e57ba5563708daca94dd84ad7112f",
-    "modifyLiquidityTopic0": "0xf208f4912782fd25c7f114ca3723a2d5dd6f3bcc3ac8db5af63baa85f711d5ec"
+    "modifyLiquidityTopic0": "0xf208f4912782fd25c7f114ca3723a2d5dd6f3bcc3ac8db5af63baa85f711d5ec",
+    "v4StartBlockNote": "v4StartBlock = first block where the PoolManager has code (binary search on eth_getCode; Ethereum value matches Blockscout's creation record). Unichain's PoolManager is a genesis predeploy. No v4 pool can be initialized before this block, so log scans start here."
   },
   "chains": {
     "1": {
@@ -165,7 +166,8 @@
       "rpc": {
         "fork": "https://mainnet.gateway.tenderly.co",
         "logs": "https://mainnet.gateway.tenderly.co"
-      }
+      },
+      "v4StartBlock": 21688329
     },
     "8453": {
       "name": "Base",
@@ -297,12 +299,12 @@
         {
           "url": "https://base-rpc.publicnode.com",
           "getLogsMaxBlocks": 50000,
-          "archiveState": true,
+          "archiveState": "partial",
           "use": [
             "fork",
             "logs"
           ],
-          "notes": "50,000-block scan returned 1,421 Initialize logs in 3.5 s; 100,000 rejected ('exceed maximum block range: 50000'). Archive state OK (500,000 blocks back)."
+          "notes": "50,000-block scan returned 1,421 Initialize logs in 3.5 s; 100,000 rejected ('exceed maximum block range: 50000'). State is served 10,000,000 blocks back (~7 months) but not 30,000,000 (403 archive-token error): fine for forks at latest, not for deploy-block binary searches."
         },
         {
           "url": "https://mainnet.base.org",
@@ -333,7 +335,8 @@
       "rpc": {
         "fork": "https://base-rpc.publicnode.com",
         "logs": "https://base-rpc.publicnode.com"
-      }
+      },
+      "v4StartBlock": 25350988
     },
     "130": {
       "name": "Unichain",
@@ -467,7 +470,8 @@
       "rpc": {
         "fork": "https://mainnet.unichain.org",
         "logs": "https://unichain.gateway.tenderly.co"
-      }
+      },
+      "v4StartBlock": 0
     },
     "1301": {
       "name": "Unichain Sepolia",
@@ -602,7 +606,8 @@
       "rpc": {
         "fork": "https://sepolia.unichain.org",
         "logs": "https://sepolia.unichain.org"
-      }
+      },
+      "v4StartBlock": 7092034
     },
     "11155111": {
       "name": "Sepolia",
@@ -760,7 +765,8 @@
       "rpc": {
         "fork": "https://sepolia.gateway.tenderly.co",
         "logs": "https://sepolia.gateway.tenderly.co"
-      }
+      },
+      "v4StartBlock": 7258946
     },
     "31337": {
       "name": "Local anvil fork of Unichain Sepolia",
@@ -777,7 +783,8 @@
       "rpc": {
         "fork": "http://localhost:8545",
         "logs": "http://localhost:8545"
-      }
+      },
+      "v4StartBlock": 7092034
     }
   }
 }

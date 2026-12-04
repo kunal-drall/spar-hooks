@@ -35,6 +35,18 @@ Notes for the engine and contracts streams:
 - PoolSwapTest/PoolModifyLiquidityTest only exist on testnets. On mainnet forks, use the UniversalRouter or our own swap router deployed into the fork.
 - PoolManager event topics (also in the JSON `_meta`): Initialize `0xdd466e674ea557f56295e2d0218a125ea4b4f0f6f3307b95f85e6110838d6438`, Swap `0x40e9cecb9f5f1f1c5b9c97dec2917b7ee92e57ba5563708daca94dd84ad7112f`, ModifyLiquidity `0xf208f4912782fd25c7f114ca3723a2d5dd6f3bcc3ac8db5af63baa85f711d5ec`.
 
+## v4 start blocks
+
+First block where the PoolManager has code (binary search on `eth_getCode`; the Ethereum value matches Blockscout's creation record). No v4 pool can exist before it, so log scans start here.
+
+| Chain | v4StartBlock |
+|---|---|
+| 1 | 21,688,329 |
+| 8453 | 25,350,988 |
+| 130 | 0 (genesis predeploy) |
+| 1301 | 7,092,034 |
+| 11155111 | 7,258,946 |
+
 ## Public RPCs (tested 2026-12-05)
 
 Test: `eth_getLogs` on the PoolManager Initialize topic over growing block ranges, and `eth_getStorageAt` on the PoolManager at 100 / 1,000 / 20,000 / 500,000 blocks back (archive check). "Archive" matters for anvil forks: a fork lazily fetches state at the fork block, so a non-archive endpoint breaks once the fork block falls out of its ~100-1,000-block window (about 2-15 minutes on 1-2 s chains).
@@ -46,7 +58,7 @@ Test: `eth_getLogs` on the PoolManager Initialize topic over growing block range
 | 1 | `https://eth.drpc.org` (fallback) | | 100 | yes | Free plan: "ranges over 100 blocks are not supported" |
 | 1 | | `https://rpc.flashbots.net` | 2,000 | yes | |
 | 1 | | | 50 | | `https://1rpc.io/eth`: too small to scan |
-| 8453 | `https://base-rpc.publicnode.com` | same | 50,000 (1,421 logs in 3.5 s); 100,000 rejected | yes | Best free Base endpoint found |
+| 8453 | `https://base-rpc.publicnode.com` | same | 50,000 (1,421 logs in 3.5 s); 100,000 rejected | partial: 10M blocks back OK, 30M not | Best free Base endpoint found; use `base.gateway.tenderly.co` or `mainnet.base.org` for old-state lookups |
 | 8453 | `https://mainnet.base.org` (fallback) | | 429 on first try | yes | Base says it is rate limited, not for production |
 | 8453 | | `https://base.gateway.tenderly.co` | 1,000 without key | yes | |
 | 8453 | | | 100 | yes | `https://base.drpc.org` |
