@@ -14,6 +14,7 @@ import {
   ReportFacts,
   RunsTable,
   ShareTools,
+  TrapCallout,
   VerdictCard,
 } from "../components/ReportParts";
 import { DemoBanner } from "../components/Shell";
@@ -263,6 +264,7 @@ function ReportView({ chainParam, address }: { chainParam: string; address: stri
                     size="md"
                     caption={<span className="crash-caption-title">Quote vs real trade, same block</span>}
                   />
+                  <TrapCallout report={report} />
                 </div>
               </div>
               <ReportFacts report={report} />

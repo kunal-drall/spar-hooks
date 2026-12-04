@@ -491,3 +491,9 @@
   font-size: 0.9em;
   overflow-wrap: anywhere;
 }
+
+@media (max-width: 520px) {
+  .crash-ruler span.minor {
+    font-size: 0;
+  }
+}

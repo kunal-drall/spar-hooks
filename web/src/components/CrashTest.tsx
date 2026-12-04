@@ -78,7 +78,7 @@ export function CrashTest({
       <div className="crash-body" aria-hidden="true">
         <div className="crash-ruler">
           {[0, 25, 50, 75, 100].map((p) => (
-            <span key={p} style={{ left: `${(p / 100) * quoteW * 100}%` }}>
+            <span key={p} className={p === 25 || p === 75 ? "minor" : undefined} style={{ left: `${(p / 100) * quoteW * 100}%` }}>
               {p === 100 ? "100% of quote" : p === 0 ? "0" : `${p}%`}
             </span>
           ))}

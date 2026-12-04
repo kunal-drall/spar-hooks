@@ -114,7 +114,9 @@ export function VerdictCard({ report }: { report: Report }) {
         <dl className="verdict-facts">
           <div>
             <dt>Worst gap</dt>
-            <dd className="num verdict-gap">{fmtInt(report.maxGapBps)} bps</dd>
+            <dd className={`num verdict-gap${report.maxGapBps > 100 ? " t-fail" : report.maxGapBps > 10 ? " t-warn" : ""}`}>
+              {fmtInt(report.maxGapBps)} bps
+            </dd>
           </div>
           <div>
             <dt>Checks failed</dt>
@@ -125,6 +127,41 @@ export function VerdictCard({ report }: { report: Report }) {
             <dd className="num">{warned}</dd>
           </div>
         </dl>
+      </div>
+    </div>
+  );
+}
+
+/** Failures the quote-vs-trade bars can't show: honeypots, LP traps, reverts. */
+export function TrapCallout({ report }: { report: Report }) {
+  const traps = report.checks.filter(
+    (c) => (c.status === "fail" || c.status === "warn") && !c.id.startsWith("env_") && c.id !== "quote_vs_trade",
+  );
+  if (traps.length === 0) return null;
+  return (
+    <div className="trap">
+      <div className="trap-stripe" aria-hidden="true" />
+      <div className="trap-body">
+        <p className="trap-lead">
+          {report.checks.find((c) => c.id === "quote_vs_trade")?.status === "pass"
+            ? "The trade matched its quote, but:"
+            : "Also found:"}
+        </p>
+        <ul>
+          {traps.map((c) => {
+            const reverted = report.runs.find((r) => c.runs?.includes(r.name) && r.reverted);
+            return (
+              <li key={c.id}>
+                <strong>{c.title}.</strong>{" "}
+                {reverted && (
+                  <span className="muted">
+                    <code>{reverted.name}</code> reverted{reverted.revertReason ? ` with ${reverted.revertReason}` : ""}.
+                  </span>
+                )}
+              </li>
+            );
+          })}
+        </ul>
       </div>
     </div>
   );
@@ -161,11 +198,11 @@ export function RunsTable({ report }: { report: Report }) {
                 <th scope="row">
                   <code className="run-name">{run.name}</code>
                 </th>
-                <td>
+                <td data-label="What changed">
                   <span className="run-desc">{describeRun(run)}</span>
                   {ins.note && <span className="run-note">{ins.note}</span>}
                 </td>
-                <td className="r num">
+                <td className="r num" data-label="Amount out">
                   {run.reverted ? (
                     <span className="t-fail" title={run.revertReason}>
                       reverted{run.revertReason ? `: ${run.revertReason}` : ""}
@@ -176,7 +213,7 @@ export function RunsTable({ report }: { report: Report }) {
                     </span>
                   )}
                 </td>
-                <td className={`r num${bad ? " t-fail" : ""}`}>
+                <td className={`r num${bad ? " t-fail" : ""}`} data-label="Gap">
                   {run.gapBps === null ? (run.kind === "quote" ? "baseline" : "n/a") : `${fmtInt(run.gapBps)} bps`}
                 </td>
               </tr>
