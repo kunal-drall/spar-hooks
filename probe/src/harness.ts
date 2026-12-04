@@ -124,7 +124,13 @@ export function runHarness(
   onLine?: (line: string) => void,
   onRun?: (run: HarnessRun) => void,
 ): Promise<HarnessOutput> {
-  const next = queue.then(() => runOnce(input, onLine, onRun));
+  // One retry: a transient RPC failure or a concurrent forge in the same project can leave no output.
+  const next = queue.then(() =>
+    runOnce(input, onLine, onRun).catch((e) => {
+      if (!String(e?.message ?? "").startsWith("harness produced no output")) throw e;
+      return runOnce(input, onLine, onRun);
+    }),
+  );
   queue = next.catch(() => undefined);
   return next;
 }

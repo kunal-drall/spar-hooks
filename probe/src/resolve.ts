@@ -1,7 +1,7 @@
 // Find the pool to probe for a hook: known lists first (deployments, research targets, our own index), then
 // PoolManager Initialize logs (by pool id, or a bounded recent-block scan filtered by hook). Picks the most
 // liquid initialized pool via StateView.
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import {
   createPublicClient,
@@ -124,6 +124,15 @@ export function addToIndex(chainId: number, keys: PoolKeyInput[], scannedTo?: bi
 
 export function knownKeys(chain: ChainConfig): { key: PoolKeyInput; source: string }[] {
   const out: { key: PoolKeyInput; source: string }[] = [];
+  // Pools from earlier probes (probe/data/reports).
+  const reports = join(DATA_DIR, "reports");
+  if (existsSync(reports)) {
+    for (const n of readdirSync(reports)) {
+      if (!n.startsWith(`${chain.chainId}-`)) continue;
+      const r = readJson(join(reports, n)) as any;
+      if (r?.pool) for (const k of findPoolKeys([r.pool])) out.push({ key: k, source: "earlier probe" });
+    }
+  }
   if (chain.local) for (const k of findPoolKeys(localDeployment())) out.push({ key: k, source: "contracts/deployments/31337.json" });
   for (const k of findPoolKeys(readJson(join(REPO_DIR, "research", "targets.json")), chain.chainId)) out.push({ key: k, source: "research/targets.json" });
   for (const k of readIndex(chain.chainId)) out.push({ key: k, source: "local pool index" });
@@ -242,7 +251,7 @@ export async function deployBlock(chain: ChainConfig, hook: Hex): Promise<bigint
       // fall through to binary search
     }
   }
-  const pub = rpcClient(chain.forkRpc);
+  const pub = rpcClient(chain.archiveRpc ?? chain.forkRpc);
   try {
     let hi = await pub.getBlockNumber();
     let lo = BigInt(chain.v4StartBlock ?? 0);
@@ -315,27 +324,34 @@ export async function resolvePool(chain: ChainConfig, hook: Hex, poolId?: Hex, o
     const latest = await pub.getBlockNumber();
     const W = BigInt(opts.scanBlocks ?? Math.min(chain.logChunk, 50_000));
     const match = (keys: PoolKeyInput[]) => keys.filter((k) => k.hooks === h);
-    // 1. The latest window: factory-style hooks keep creating pools.
-    opts.onProgress?.(`Scanning the last ${W.toLocaleString()} blocks for pools using this hook`);
-    let keys = await scanInitialize(chain, latest > W ? latest - W : 0n, latest);
-    addToIndex(chain.chainId, keys, latest, latest > W ? latest - W : 0n);
-    candidates = match(keys).map((k) => ({ key: k, source: "recent Initialize logs" }));
-    // 2. Deploy-anchored: pools are almost always initialized within a few hundred blocks of the hook's deploy.
-    if (candidates.length === 0) {
-      opts.onProgress?.("Finding the hook's deploy block");
-      const d = await deployBlock(chain, h);
-      if (d !== null) {
-        for (let i = 0n; i < 4n && candidates.length === 0; i++) {
-          const from = d + i * W;
-          if (from > latest) break;
-          const to = from + W - 1n < latest ? from + W - 1n : latest;
-          opts.onProgress?.(`Scanning blocks ${from}-${to} after the hook's deploy`);
-          keys = await scanInitialize(chain, from, to);
+    // 1. The latest windows (factory-style hooks keep creating pools) and 2. the window right after the hook's
+    // deploy (first pools almost always land within a few hundred blocks), scanned concurrently.
+    const recent = chain.local ? 1 : 4;
+    opts.onProgress?.(`Scanning Initialize logs: the last ${(W * BigInt(recent)).toLocaleString()} blocks and the hook's deploy window`);
+    const windows = Array.from({ length: recent }, (_, i) => {
+      const to = latest - BigInt(i) * W;
+      return { from: to > W ? to - W + 1n : 0n, to };
+    }).filter((w) => w.to >= 0n);
+    const recentScan = Promise.all(
+      windows.map(async (w) => {
+        const keys = await scanInitialize(chain, w.from, w.to).catch(() => [] as PoolKeyInput[]);
+        addToIndex(chain.chainId, keys, w.to, w.from);
+        return match(keys);
+      }),
+    ).then((r) => r.flat());
+    const deployScan = chain.local
+      ? Promise.resolve([] as PoolKeyInput[])
+      : deployBlock(chain, h).then(async (d) => {
+          if (d === null || d > latest - W * BigInt(recent)) return [] as PoolKeyInput[];
+          const keys = await scanInitialize(chain, d, d + W - 1n).catch(() => [] as PoolKeyInput[]);
           addToIndex(chain.chainId, keys);
-          candidates = match(keys).map((k) => ({ key: k, source: "Initialize logs after deploy" }));
-        }
-      }
-    }
+          return match(keys);
+        });
+    const [fromRecent, fromDeploy] = await Promise.all([recentScan, deployScan]);
+    candidates = [
+      ...fromRecent.map((k) => ({ key: k, source: "recent Initialize logs" })),
+      ...fromDeploy.map((k) => ({ key: k, source: "Initialize logs after deploy" })),
+    ];
   }
   if (candidates.length === 0) return null;
 

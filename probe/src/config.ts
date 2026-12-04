@@ -35,6 +35,8 @@ export interface ChainConfig {
   v4StartBlock?: number;
   forkRpc: string;
   logsRpc: string;
+  /** An RPC with full archive state (deploy-block binary search). */
+  archiveRpc?: string;
   /** A normal priority fee for a real swap on this chain, in wei. */
   tipWei: bigint;
   /** Seconds per block (later-block probe runs warp by this). */
@@ -161,6 +163,12 @@ function load(): Map<number, ChainConfig> {
         if (v.v4StartBlock) c.v4StartBlock = Number(v.v4StartBlock);
         if (v.rpc?.fork) c.forkRpc = v.rpc.fork;
         if (v.rpc?.logs) c.logsRpc = v.rpc.logs;
+        if (Array.isArray(v.rpcs)) {
+          const logs = v.rpcs.find((r: any) => r.url === c.logsRpc);
+          if (logs?.getLogsMaxBlocks) c.logChunk = Number(logs.getLogsMaxBlocks);
+          const arch = v.rpcs.find((r: any) => r.archiveState === true);
+          if (arch?.url) c.archiveRpc = arch.url;
+        }
       }
     } catch {
       // keep builtins
