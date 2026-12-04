@@ -295,3 +295,30 @@ describe("server helpers", () => {
     expect(badge(null)).toMatch(/UNCHECKED/);
   });
 });
+
+describe("scan target parsing", async () => {
+  const { collectTargets, aggregate } = await import("../src/scan.ts");
+  it("reads research/targets.json-shaped lists per chain, preferring the first pool", () => {
+    const j = {
+      targets: [
+        { chainId: 8453, hook: "0x1111000000000000000000000000000000000080", pools: [
+          { poolId: "0x" + "ab".repeat(32), currency0: "0x0000000000000000000000000000000000000000", currency1: "0x1111111111111111111111111111111111111111", fee: 3000, tickSpacing: 60, hooks: "0x1111000000000000000000000000000000000080" },
+        ] },
+        { chainId: 130, hook: "0x2222000000000000000000000000000000000080", pools: [] },
+      ],
+    };
+    const base = collectTargets(j, 8453);
+    expect(base).toHaveLength(1);
+    expect(base[0].poolId).toMatch(/^0x[0-9a-f]{64}$/);
+    expect(collectTargets(j, 130).map((t) => t.hook.toLowerCase())).toEqual(["0x2222000000000000000000000000000000000080"]);
+  });
+  it("aggregates without hook addresses", () => {
+    const a = aggregate(8453, [
+      { hook: "0x1111000000000000000000000000000000000080", grade: "PASS", maxGapBps: 0, failed: [], at: "" },
+      { hook: "0x2222000000000000000000000000000000000080", grade: "FAIL", maxGapBps: 1775, failed: ["quote_vs_trade"], at: "" },
+      { hook: "0x3333000000000000000000000000000000000080", error: "x", at: "" },
+    ]);
+    expect(a).toMatchObject({ hooksProbed: 2, pass: 1, fail: 1, errors: 1, worstGapBps: 1775 });
+    expect(JSON.stringify(a)).not.toMatch(/0x1111|0x2222|0x3333/);
+  });
+});
