@@ -56,7 +56,17 @@ async function copyText(text: string): Promise<boolean> {
   }
 }
 
-export function CopyButton({ text, label = "Copy", className = "" }: { text: string; label?: string; className?: string }) {
+export function CopyButton({
+  text,
+  label = "Copy",
+  ariaLabel,
+  className = "",
+}: {
+  text: string;
+  label?: string;
+  ariaLabel?: string;
+  className?: string;
+}) {
   const [state, setState] = useState<"idle" | "copied" | "failed">("idle");
   const timer = useRef<ReturnType<typeof setTimeout>>();
   useEffect(() => () => clearTimeout(timer.current), []);
@@ -64,6 +74,7 @@ export function CopyButton({ text, label = "Copy", className = "" }: { text: str
     <button
       type="button"
       className={`btn btn-sm btn-ghost copy-btn ${className}`}
+      aria-label={state === "idle" ? ariaLabel : undefined}
       onClick={async () => {
         const ok = await copyText(text);
         setState(ok ? "copied" : "failed");
@@ -81,8 +92,10 @@ export function CopyBlock({
   description,
   code,
   lang,
+  copyLabel,
 }: {
   title: ReactNode;
+  copyLabel?: string;
   description?: ReactNode;
   code: string;
   lang?: string;
@@ -94,9 +107,9 @@ export function CopyBlock({
           <h3 className="copy-block-title">{title}</h3>
           {description && <p className="copy-block-desc">{description}</p>}
         </div>
-        <CopyButton text={code} />
+        <CopyButton text={code} ariaLabel={copyLabel ?? (typeof title === "string" ? `Copy ${title}` : undefined)} />
       </div>
-      <pre className="code" data-lang={lang} tabIndex={0}>
+      <pre className="code" data-lang={lang} tabIndex={0} aria-label={typeof title === "string" ? `${title} code` : undefined}>
         <code>{code}</code>
       </pre>
     </div>

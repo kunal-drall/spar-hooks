@@ -57,6 +57,7 @@ export default function Agents() {
               <p>A stdio server with three read-only tools. It talks to the engine API.</p>
               <CopyBlock
                 title="Claude Code"
+                copyLabel="Copy the MCP install command"
                 code={`claude mcp add spar -e SPAR_ENGINE_URL=${ENGINE_URL} -- npx tsx /path/to/spar-hooks/agent/mcp/server.ts`}
                 lang="sh"
               />
@@ -76,7 +77,7 @@ export default function Agents() {
                 FAIL, route a WARN only when the user agreed, and when a route is refused, find other pools and check
                 again.
               </p>
-              <CopyBlock title="Claude Code" code={`cp -r /path/to/spar-hooks/agent/skills/hook-vetting ~/.claude/skills/`} lang="sh" />
+              <CopyBlock title="Claude Code" copyLabel="Copy the skill install command" code={`cp -r /path/to/spar-hooks/agent/skills/hook-vetting ~/.claude/skills/`} lang="sh" />
             </li>
             <li>
               <h3>Swap through GuardedSwap</h3>
