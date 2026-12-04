@@ -87,7 +87,7 @@ A runnable reference implementation of steps 1-5 (Python, stdlib only) was used 
 |---|---|---|---|---|---|
 | **Deploy-anchored Initialize scan** (RPC) | No | Yes, after a client-side filter on data word 2 | All chains, all pools | 1-26 calls; 12-25 s with a binary search, ~2 s with Blockscout creation lookup | **Primary** |
 | Full Initialize history scan (RPC) | No | Same filter | All pools, but huge: Base had 1,421 Initialize logs in 50k blocks (~28 h), Ethereum 5,317 in 50k blocks | 800+ calls per chain on 50k-range RPCs, many thousands on 1k-range ones | Only for offline indexing, not per request |
-| Blockscout Etherscan-style `getLogs` | No | Same filter | Ethereum, Unichain; **Base blocked by Cloudflare** for scripts | 1,000 logs per call (~3 s, ~0.9 MB), any block range | Good backend for Ethereum/Unichain scans, and for the creation-block lookup |
+| Blockscout Etherscan-style `getLogs` | No | Same filter | Ethereum, Unichain; **Base blocked by Cloudflare** for scripts | 1,000 logs per call (~3 s, ~0.9 MB), any block range. After ~11 quick calls it answered "Too many requests. Increase limits now at https://dev.blockscout.com" | Good backend for Ethereum/Unichain scans and the creation-block lookup. All of Unichain's v4 history (12,081 pools on 2026-12-05) took 11 pages plus an RPC scan of the tail. Page by `fromBlock = last block seen` and dedupe on (txHash, logIndex); the last page repeated itself |
 | Uniswap v4 subgraph (The Graph) | **Yes** (free tier) | **Yes**, `pools(where:{hooks})` | Ethereum ID documented; Base/Unichain IDs must be found on the explorer | 1 call | **Fallback**, and best if the team gets a key |
 | Uniswap/hooklist data | No | **No**: hook addresses, flags and properties only, no pools | 5,299 hooks | 1 download (`hooklist.json`, 6.7 MB) | Use for hook metadata and flags, not pools |
 | GeckoTerminal API (`api.geckoterminal.com/api/v2`) | No | **No hook field**. v4 pools appear with `address` = poolId; dex ids `uniswap-v4-base`, `uniswap-v4-unichain`, `uniswap-v4-ethereum` | Top pools by volume or tx count, 20 per page, 10 pages | Rate limit far below the documented 30/min in practice (we got 429s at ~1 call / 2.5 s) | Good for "active pools → hooks" (resolve with PositionManager.poolKeys); not for hook → pools |
@@ -95,6 +95,22 @@ A runnable reference implementation of steps 1-5 (Python, stdlib only) was used 
 | Dune | **Yes** (API key; free tier exists) | Yes, via SQL on decoded Initialize events (table names like `uniswap_v4_base.PoolManager_evt_Initialize`, unverified) | Full history | Query credits, minutes of latency | Offline analysis only |
 | Envio HyperRPC/HyperSync | **Yes** now (`"Your token is malformed"` without a token) | Same filter, very fast full scans | Many chains | Fast | Only if the team makes a token |
 | Uniswap Trading API `/quote` | **Yes** | Pair → the v4 pools the router would use, with `hooks` per hop (see `research/trading-api.md`) | Only routed pools (allowlisted swap hooks) | 1 call | Use in the agent flow (vet hops before `/swap`), not for discovery by hook |
+
+## The reverse question: which hooks are active right now (used for targets.json)
+
+To build a list of live hooked pools, go from activity to hooks rather than from hooks to pools:
+
+1. Sample PoolManager `Swap` logs (topic0 `0x40e9cecb9f5f1f1c5b9c97dec2917b7ee92e57ba5563708daca94dd84ad7112f`, `topics[1]` = poolId) over a few short windows. Measured density on 2026-12-05:
+   - Base: 188 swaps in 200 blocks.
+   - Unichain: 6,466 swaps in 2,000 blocks across only 74 pools.
+   - Ethereum: 3,129 swaps in 200 blocks.
+2. Batch `PositionManager.poolKeys(bytes25(poolId))` to get the `hooks` field. This resolved 48% of Base pools, 96% of Unichain pools and 91% of Ethereum pools. The rest were never touched by PositionManager and need the Initialize log by poolId.
+3. Join with hooklist and check liquidity.
+
+JSON-RPC batch limits seen:
+- `mainnet.unichain.org` rejects batches over ~10 calls (`413 too many RPC calls in batch request`).
+- Tenderly stalled on 40-call batches and returned 429 under sustained use.
+- publicnode handled 10-40.
 
 ## Notes and gotchas
 
