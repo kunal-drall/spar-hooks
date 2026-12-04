@@ -1,0 +1,34 @@
+{
+  "name": "@spar/agent",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Spar for AI trading agents: MCP server, hook-vetting skill, trading-agent demo, new-hook watcher",
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22"
+  },
+  "bin": {
+    "spar-mcp": "./mcp/server.ts"
+  },
+  "scripts": {
+    "mcp": "tsx mcp/server.ts",
+    "mock-engine": "tsx mock-engine/server.ts",
+    "trader": "tsx trader/demo.ts",
+    "trader:llm": "tsx trader/demo.ts --llm",
+    "watcher": "tsx watcher/watch.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "node --import tsx --test test/*.test.ts"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.17.0",
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "tsx": "^4.23.15",
+    "viem": "^2.58.10",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "typescript": "^7.0.2"
+  }
+}
