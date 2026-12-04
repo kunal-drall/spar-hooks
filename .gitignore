@@ -1,0 +1,23 @@
+# macOS / exFAT metadata
+.DS_Store
+._*
+# secrets
+.env
+.env.*
+!.env.example
+# foundry
+**/out/
+**/cache/
+**/broadcast/*/31337/
+# node
+node_modules/
+dist/
+.vite/
+*.tsbuildinfo
+# local-only reference copies (third-party docs, not ours to publish)
+research/_ref/
+# runtime data
+probe/data/
+*.log
+.claude/settings.local.json
+.claude/worktrees/
