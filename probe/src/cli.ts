@@ -1,7 +1,7 @@
 // spar check | serve | scan   (specs/api.md)
 import { parseArgs } from "node:util";
 import type { Hex } from "viem";
-import { getChain } from "./config.ts";
+import { getChain, localDeployment } from "./config.ts";
 import { describe, probe } from "./engine.ts";
 
 const HELP = `spar: red team for Uniswap v4 hooks
@@ -9,6 +9,8 @@ const HELP = `spar: red team for Uniswap v4 hooks
   spar check <hook> --chain base [--pool <poolId>] [--json] [--rpc <url>] [--amount <raw>] [--no-post]
   spar check --local <BaitName> [--json]       in-memory pool (QuoteLiarHook, HonestFeeHook, OriginLiarHook,
                                               GasLiarHook, HoneypotHook, LPTrapHook, PriorityFeeHook)
+  spar demo                                   probe every hook in contracts/deployments/31337.json on the
+                                              local fork, post signed verdicts, compare with "expect"
   spar serve [--port 8787]
   spar scan --chain base --from research/targets.json [--limit 30]
 `;
@@ -57,6 +59,21 @@ async function main() {
     if (values.json) process.stdout.write(`${JSON.stringify(report, null, 2)}\n`);
     else process.stdout.write(`${describe(report)}\n`);
     process.exitCode = report.grade === "FAIL" ? 2 : 0;
+    return;
+  }
+  if (cmd === "demo") {
+    const d = localDeployment();
+    if (!d?.hooks) throw new Error("contracts/deployments/31337.json not found (run contracts/script/demo-local.sh)");
+    let bad = 0;
+    for (const h of d.hooks as any[]) {
+      const r = await probe({ chainId: 31337, hook: h.address, poolId: h.poolId, post: !values["no-post"] });
+      const ok = h.expect === r.grade || (h.expect === "PASS_OR_WARN" && r.grade !== "FAIL");
+      if (!ok) bad++;
+      process.stdout.write(
+        `${ok ? "ok  " : "BAD "} ${h.name.padEnd(16)} ${r.grade.padEnd(4)} (expect ${h.expect}) gap ${String(r.maxGapBps).padStart(5)} bps  ${(r.durationMs / 1000).toFixed(1)}s  ${r.onchain?.txHash ? "posted" : "not posted"}\n      ${r.summary}\n`,
+      );
+    }
+    process.exitCode = bad ? 2 : 0;
     return;
   }
   if (cmd === "serve") {

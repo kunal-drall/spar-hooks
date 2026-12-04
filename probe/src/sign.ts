@@ -4,6 +4,7 @@ import {
   createWalletClient,
   defineChain,
   getAddress,
+  hashTypedData,
   http,
   keccak256,
   parseAbi,
@@ -60,6 +61,7 @@ export const REGISTRY_ABI = parseAbi([
   "function isCleared(address hook, bool allowWarn) view returns (bool)",
   "function isAttester(address account) view returns (bool)",
   "function domainSeparator() view returns (bytes32)",
+  "function verdictDigest(uint256 chainId, address hook, Verdict v) view returns (bytes32)",
 ]);
 
 export interface RegistryRef {
@@ -144,6 +146,19 @@ export async function postSigned(r: Report, reg: RegistryRef): Promise<Hex> {
     attester: acct.address,
     reportURI: m.reportURI,
   };
+  // Our EIP-712 encoding must match the registry's before we spend a transaction on it.
+  const ours = hashTypedData({
+    domain: { name: "Spar", version: "1", chainId: reg.chainId, verifyingContract: reg.address },
+    types: VERDICT_TYPES,
+    primaryType: "Verdict",
+    message: m,
+  });
+  try {
+    const theirs = await pub.readContract({ address: reg.address, abi: REGISTRY_ABI, functionName: "verdictDigest", args: [m.chainId, m.hook, v] });
+    if (theirs.toLowerCase() !== ours.toLowerCase()) throw new Error(`EIP-712 digest mismatch: engine ${ours}, registry ${theirs}`);
+  } catch (e: any) {
+    if (String(e?.message ?? "").includes("mismatch")) throw e;
+  }
   const hash = await wallet.writeContract({
     address: reg.address,
     abi: REGISTRY_ABI,

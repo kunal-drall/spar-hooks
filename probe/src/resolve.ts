@@ -41,7 +41,7 @@ const clients = new Map<string, PublicClient>();
 export function rpcClient(url: string): PublicClient {
   let c = clients.get(url);
   if (!c) {
-    c = createPublicClient({ transport: http(url, { retryCount: 4, retryDelay: 800, timeout: 25_000, batch: { batchSize: 20, wait: 10 } }) }) as PublicClient;
+    c = createPublicClient({ cacheTime: 0, transport: http(url, { retryCount: 4, retryDelay: 800, timeout: 25_000, batch: { batchSize: 20, wait: 10 } }) }) as PublicClient;
     clients.set(url, c);
   }
   return c;

@@ -113,7 +113,7 @@ export async function probe(req: ProbeRequest, emit: (e: ProbeEvent) => void = (
     let amountIn = req.amountIn;
     if (amountIn === undefined) {
       step("resolve", "done", `Pool ${short(pool.poolId)} ${meta.symbol0 ?? "?"}/${meta.symbol1 ?? "?"}; sizing the probe trade`);
-      const pick = await pickTrade(chain, pool, meta, forkBlock);
+      const pick = await pickTrade(chain, pool, meta, chain.local ? undefined : forkBlock);
       if (req.zeroForOne === undefined) zeroForOne = pick.zeroForOne;
       amountIn = pick.amountIn;
     }
@@ -122,7 +122,8 @@ export async function probe(req: ProbeRequest, emit: (e: ProbeEvent) => void = (
       h = await runHarness({
         mode: "fork",
         rpc: chain.forkRpc,
-        forkBlock: Number(forkBlock),
+        // The shared local fork can be reverted by other tools; fork its head instead of pinning a block.
+        forkBlock: chain.local ? undefined : Number(forkBlock),
         poolManager: chain.poolManager,
         quoter: chain.quoter,
         key: pool.key,
