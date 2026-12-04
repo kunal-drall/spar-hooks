@@ -4,6 +4,7 @@
 #   script/demo-local.sh up      start anvil (fork of Unichain Sepolia, chain id 31337, port 8545) and deploy
 #   script/demo-local.sh deploy  deploy again onto the running anvil
 #   script/demo-local.sh check   print each demo pool's quote and GuardedSwap.preflight verdict
+#   script/demo-local.sh verdict <HookName> [PASS|WARN|FAIL]   sign (anvil #1) and post a verdict by hand
 #   script/demo-local.sh down    stop the anvil this script started
 #
 # Env: FORK_URL (default https://sepolia.unichain.org), FORK_BLOCK (optional pin), ATTESTER (default anvil #1).
@@ -101,10 +102,19 @@ check() {
   log "preflight: (ok, badHop, selector). 0x919f72f0 = HookNotCleared (no verdict yet); LPTrapHook needs none (no swap flags, static fee)."
 }
 
+verdict() {
+  [[ -n "${1:-}" ]] || { echo "usage: $0 verdict <HookName> [PASS|WARN|FAIL]"; exit 2; }
+  HOOK_NAME="$1" GRADE="${2:-PASS}" forge script script/PostVerdict.s.sol:PostVerdict --rpc-url "$RPC" --broadcast -q
+  local hook reg
+  hook=$(jq -r --arg n "$1" '.hooks[] | select(.name == $n) | .address' "$OUT"); reg=$(jq -r .registry "$OUT")
+  log "posted ${2:-PASS} for $1 (${hook}); isCleared(allowWarn=false) = $(cast call "$reg" 'isCleared(address,bool)(bool)' "$hook" false --rpc-url "$RPC")"
+}
+
 case "${1:-up}" in
   up) anvil_up; deploy; check ;;
   deploy) deploy; check ;;
   check) check ;;
+  verdict) shift; verdict "$@" ;;
   down) anvil_down ;;
-  *) echo "usage: $0 [up|deploy|check|down]"; exit 2 ;;
+  *) echo "usage: $0 [up|deploy|check|verdict <HookName> [GRADE]|down]"; exit 2 ;;
 esac
