@@ -9,6 +9,7 @@ import { redact, runHarness, type HarnessOutput, type HarnessRun } from "./harne
 import { pickTrade, resolvePool, rpcClient } from "./resolve.ts";
 import { localRegistry, postSigned, signReport } from "./sign.ts";
 import { checkVerified, codeFacts } from "./static.ts";
+import { warmFork } from "./accel.ts";
 import { saveReport } from "./store.ts";
 
 export interface ProbeRequest {
@@ -156,6 +157,7 @@ export async function probe(req: ProbeRequest, emit: (e: ProbeEvent) => void = (
         amountIn,
         tipWei: chain.tipWei,
         zeroForOne,
+        prepare: () => warmFork(chain, forkBlock, pool.key, zeroForOne, amountIn!, (m) => step("fork", "running", m)),
       }, undefined, onRun);
     } catch (e: any) {
       step("fork", "error", redact(String(e?.message ?? e)).split("\n")[0]);

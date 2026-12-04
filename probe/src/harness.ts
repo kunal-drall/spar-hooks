@@ -94,6 +94,8 @@ export interface HarnessInput {
   tipWei?: bigint;
   zeroForOne?: boolean;
   timeoutMs?: number;
+  /** Runs inside the harness queue before forge; may return a local RPC URL to fork instead (warm anvil). */
+  prepare?: () => Promise<string | null>;
 }
 
 // One harness at a time: keeps compiles from racing and keeps public RPC load low.
@@ -114,6 +116,10 @@ async function runOnce(
   onLine?: (line: string) => void,
   onRun?: (run: HarnessRun) => void,
 ): Promise<HarnessOutput> {
+  if (input.prepare) {
+    const url = await input.prepare();
+    if (url) input = { ...input, rpc: url, forkBlock: undefined };
+  }
   const dir = join(DATA_DIR, "runs");
   mkdirSync(dir, { recursive: true });
   const out = join(dir, `${Date.now()}-${randomUUID().slice(0, 8)}.json`);
