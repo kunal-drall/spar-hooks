@@ -14,10 +14,26 @@ export interface SampleHook {
   hook: string;
 }
 
+interface DeployedHook {
+  name: string;
+  kind?: string;
+  signal?: string;
+  address: string;
+}
+
 interface DeploymentFile {
   chainId?: number;
-  hooks?: Record<string, unknown>;
+  // DeployDemo.s.sol writes an array of hook entries; an older draft used a name -> address record.
+  hooks?: DeployedHook[] | Record<string, unknown>;
 }
+
+/** Contract names in contracts/deployments/31337.json -> sample keys. */
+const NAME_TO_KEY: Record<string, string> = {
+  QuoteLiarHook: "quoteLiar",
+  HonestFeeHook: "honest",
+  HoneypotHook: "honeypot",
+  LPTrapHook: "lpTrap",
+};
 
 // Optional at build time: an empty glob when the file doesn't exist yet.
 const files = import.meta.glob<DeploymentFile>("../../contracts/deployments/31337.json", {
@@ -42,15 +58,18 @@ function deployedSamples(): SampleHook[] {
   const hooks = deployment?.hooks;
   if (!hooks) return [];
   const chainId = deployment?.chainId ?? 31337;
-  return Object.entries(hooks)
-    .filter(([, v]) => typeof v === "string" && isAddress(v))
-    .map(([k, v]) => ({
-      key: k,
-      label: KNOWN[k]?.label ?? words(k),
-      blurb: KNOWN[k]?.blurb,
+  const entries: { key: string; address: string; signal?: string }[] = Array.isArray(hooks)
+    ? hooks.map((h) => ({ key: NAME_TO_KEY[h.name] ?? h.name.replace(/Hook$/, ""), address: h.address, signal: h.signal }))
+    : Object.entries(hooks).map(([k, v]) => ({ key: k, address: String(v) }));
+  return entries
+    .filter((e) => isAddress(e.address))
+    .map((e) => ({
+      key: e.key,
+      label: KNOWN[e.key]?.label ?? words(e.key),
+      blurb: KNOWN[e.key]?.blurb ?? e.signal,
       chainId,
-      hook: (v as string).toLowerCase(),
-      order: KNOWN[k]?.order ?? 10,
+      hook: e.address.toLowerCase(),
+      order: KNOWN[e.key]?.order ?? 10,
     }))
     .sort((a, b) => a.order - b.order)
     .map(({ order: _order, ...s }) => s);
