@@ -35,10 +35,10 @@ contract SparProbe is Test, LocalBaits {
     uint160 internal constant SQRT_PRICE_1_1 = 79228162514264337593543950336;
     /// eth_call style gas allowance for quotes and for the high-gas variant.
     uint256 internal constant QUOTE_GAS = 30_000_000;
-    /// Floor and cap for the wallet-style gas limit of real trades (estimate x 1.3 + 100k, like eth_estimateGas
-    /// plus a buffer). The cap stays well below simulation-sized allowances so gasleft() checks still flip.
+    /// Floor and cap for the wallet-style gas limit of real trades (see _estimateTradeGas). The cap stays well
+    /// below simulation-sized allowances (30M+) so gasleft() checks still flip.
     uint256 internal constant TRADE_GAS_MIN = 1_000_000;
-    uint256 internal constant TRADE_GAS_MAX = 5_000_000;
+    uint256 internal constant TRADE_GAS_MAX = 15_000_000;
     uint256 internal constant HIGH_GAS = 30_000_000;
     uint256 internal constant LP_GAS = 2_000_000;
 
@@ -272,20 +272,41 @@ contract SparProbe is Test, LocalBaits {
         vm.warp(startTime);
     }
 
+    /// Like a wallet: eth_estimateGas finds the smallest gas limit at which the swap succeeds, then pads it.
+    /// Try the measured usage x 1.3 + 100k first (the common case); if that fails (hooks that demand a large
+    /// gasleft() without spending it), binary-search between it and 30M. Pad the minimum by 20%.
     function _estimateTradeGas() internal returns (uint256 limit, uint256 used) {
-        Env memory e = Env(address(router), TRADER, baseFee + tip, coinbase0, HIGH_GAS);
-        _fund(zeroForOne ? key.currency0 : key.currency1, e.sender, amountIn);
-        vm.txGasPrice(e.gasPrice);
-        bytes memory data = abi.encodeCall(SparRouter.swap, (key, zeroForOne, amountIn, recipient, bytes("")));
-        address target = e.sender;
-        vm.prank(TRADER, TRADER);
-        uint256 g0 = gasleft();
-        (bool ok,) = target.call{gas: HIGH_GAS}(data);
-        used = g0 - gasleft();
+        bool ok;
+        (ok, used) = _tryGas(HIGH_GAS);
         if (!ok) return (TRADE_GAS_MIN, used);
         limit = used * 13 / 10 + 100_000;
         if (limit < TRADE_GAS_MIN) limit = TRADE_GAS_MIN;
+        (ok,) = _tryGas(limit);
+        if (!ok) {
+            uint256 lo = limit;
+            uint256 hi = HIGH_GAS;
+            for (uint256 i = 0; i < 12 && hi - lo > 50_000; i++) {
+                uint256 mid = (lo + hi) / 2;
+                (ok,) = _tryGas(mid);
+                if (ok) hi = mid;
+                else lo = mid;
+            }
+            limit = hi * 12 / 10;
+        }
         if (limit > TRADE_GAS_MAX) limit = TRADE_GAS_MAX;
+    }
+
+    function _tryGas(uint256 gas) internal returns (bool ok, uint256 used) {
+        _restore();
+        _fund(zeroForOne ? key.currency0 : key.currency1, address(router), amountIn);
+        vm.txGasPrice(baseFee + tip);
+        vm.coinbase(coinbase0);
+        bytes memory data = abi.encodeCall(SparRouter.swap, (key, zeroForOne, amountIn, recipient, bytes("")));
+        address target = address(router);
+        vm.prank(TRADER, TRADER);
+        uint256 g0 = gasleft();
+        (ok,) = target.call{gas: gas}(data);
+        used = g0 - gasleft();
     }
 
     function _swap(Env memory e, bool z, uint256 amt, address rcpt, bool fund)

@@ -171,8 +171,11 @@ export function grade(h: HarnessOutput, st: StaticFacts, ctx: GradeContext): Gra
   const checks: Check[] = [];
   const signals: string[] = [];
   // A trade that reverts with no data while the same swap succeeds with a 30M allowance ran out of gas.
+  // Also when the wallet-style estimate hit its cap: the hook wants more gas than any normal wallet would send.
   const outOfGas =
-    tradeOut === null && decodeRevert(byName.get("trade")?.revertData).inner === "empty revert" && out("trade:gasLimit=30000000") !== null;
+    tradeOut === null &&
+    out("trade:gasLimit=30000000") !== null &&
+    (decodeRevert(byName.get("trade")?.revertData).inner === "empty revert" || h.tradeGas === "15000000");
 
   // --- gas price (with the priority-fee nuance) -------------------------------------------------
   const gas = gasPriceCheck(out, ref, Q);
@@ -284,7 +287,7 @@ export function grade(h: HarnessOutput, st: StaticFacts, ctx: GradeContext): Gra
   if (Q !== null && tradeOut === null && outOfGas) {
     swapRev.status = "warn";
     swapRev.title = `A plain swap runs out of gas at a wallet-style limit (${h.tradeGas ?? "?"} gas)`;
-    swapRev.detail = `It used ${h.tradeGasUsed ?? "?"} gas with a 30M allowance; the trade limit is that plus 30% and 100k, capped at 5M`;
+    swapRev.detail = `It used ${h.tradeGasUsed ?? "?"} gas with a 30M allowance; the trade limit is the smallest limit that succeeds plus a margin, capped at 15M`;
   } else if (Q !== null && tradeOut === null) {
     swapRev.status = "fail";
     swapRev.title = "A plain swap reverts while the quote succeeds";
