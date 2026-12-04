@@ -1,0 +1,30 @@
+{
+  "name": "@spar/probe",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Spar engine: differential quote-vs-trade probe for Uniswap v4 hooks, CLI and HTTP API",
+  "type": "module",
+  "bin": {
+    "spar": "./bin/spar.mjs"
+  },
+  "scripts": {
+    "spar": "tsx src/cli.ts",
+    "serve": "tsx src/cli.ts serve",
+    "check": "tsx src/cli.ts check",
+    "scan": "tsx src/cli.ts scan",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "viem": "^2.58.10"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
+  }
+}

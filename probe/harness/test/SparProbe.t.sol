@@ -382,7 +382,26 @@ contract SparProbe is Test, LocalBaits {
         f[17] = _kv("token0", _tokenJson(key.currency0));
         f[18] = _kv("token1", _tokenJson(key.currency1));
         f[19] = _kv("slot0", _slot0Json(id));
-        return string.concat("{", _join(f), ",", _kv("liquidity", _q(vm.toString(uint256(manager.getLiquidity(id))))));
+        return string.concat(
+            "{",
+            _join(f),
+            ",",
+            _kv("liquidity", _q(vm.toString(uint256(manager.getLiquidity(id))))),
+            ",",
+            _kv("proxy", _proxyJson(address(key.hooks))),
+            ",",
+            _kv("code", _q(vm.toString(address(key.hooks).code)))
+        );
+    }
+
+    /// Upgradeability slots: EIP-1967 implementation, beacon and admin, and EIP-1822 (UUPS PROXIABLE).
+    function _proxyJson(address h) internal view returns (string memory) {
+        string[] memory f = new string[](4);
+        f[0] = _kv("implementation", _q(vm.toString(vm.load(h, 0x360894a13ba1a3210667c828492db98dca3e2076cc3735a920a3ca505d382bbc))));
+        f[1] = _kv("beacon", _q(vm.toString(vm.load(h, 0xa3f0ad74e5423aebfd80d3ef4346578335a9a72aeaee59ff6cb3582b35133d50))));
+        f[2] = _kv("admin", _q(vm.toString(vm.load(h, 0xb53127684a568b3173ae13b9f8a6016e243e63b6e8ee1178d6a717850b5d6103))));
+        f[3] = _kv("proxiable", _q(vm.toString(vm.load(h, 0xc5f16f0fcc639fa48a6947836d9850f504798523bf8c9a3a87d5876cf622bcf7))));
+        return _obj(f, 4);
     }
 
     function _slot0Json(PoolId id) internal view returns (string memory) {
