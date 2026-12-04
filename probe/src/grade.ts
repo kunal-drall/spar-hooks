@@ -296,7 +296,7 @@ export function grade(h: HarnessOutput, st: StaticFacts, ctx: GradeContext): Gra
     swapRev.status = "skip";
     swapRev.title = "Quote and trade both revert";
     custom.status = "warn";
-    custom.title = "Swaps with empty hookData revert (may need custom calldata)";
+    custom.title = "Swaps with empty hookData revert (custom calldata or an allowlist)";
     custom.detail = decodeRevert(byName.get("trade")?.revertData).reason;
   }
 
