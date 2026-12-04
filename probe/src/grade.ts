@@ -31,6 +31,8 @@ export interface StaticFacts {
   proxy: { kind: "eip1967" | "beacon" | "uups" | "admin" | null; implementation?: Hex; beacon?: Hex };
   minimalProxyTarget?: Hex;
   delegatecall: boolean;
+  /** Environment opcodes found in the hook's bytecode (tx.origin, gas price, coinbase...). Evidence, not graded. */
+  envOpcodes?: string[];
   /** null = could not check (local chain or verifiers unreachable). */
   verified: boolean | null;
   verifiedBy?: string;
@@ -207,6 +209,7 @@ export function grade(h: HarnessOutput, st: StaticFacts, ctx: GradeContext): Gra
   // --- quote vs trade ---------------------------------------------------------------------------
   const qvt: Check = { id: "quote_vs_trade", status: "pass", title: "", runs: ["quote", "trade"] };
   let qvtGap: number | null = null;
+  let laterBlockLie = false;
   const othersQuiet = envChecks.slice(1).every((c) => c.status === "pass" || c.status === "skip");
   if (Q === null && tradeOut === null) {
     qvt.status = "error";
@@ -227,13 +230,43 @@ export function grade(h: HarnessOutput, st: StaticFacts, ctx: GradeContext): Gra
     else if (qvtGap < 0) qvt.title = `Real trades get ${pct(qvtGap)} more than the quote`;
     else if (qvt.status === "pass") qvt.title = `Real trades get within ${pct(qvtGap)} of the quote`;
     else qvt.title = `Real trades get ${pct(qvtGap)} less than the quote`;
+    // Later blocks: the real trade lands after the quote. A hook keyed on block, time or randomness shows here.
+    const blockRuns = hr.filter((r) => r.name.startsWith("trade:block+"));
+    if (blockRuns.length) {
+      const gaps = blockRuns.map((r) => (r.ok ? gapBps(Q, BigInt(r.amountOut)) : null));
+      const reverts = gaps.filter((g) => g === null).length;
+      const worst = Math.max(...gaps.map((g) => g ?? 0));
+      const hits = gaps.filter((g) => g !== null && g >= T.gapWarn).length;
+      qvt.data = { ...(qvt.data ?? {}), laterBlockGapsBps: gaps };
+      qvt.runs = [...(qvt.runs ?? []), ...blockRuns.map((r) => r.name)];
+      const sb = statusFor(worst, T.gapFail, T.gapWarn);
+      const rank = { pass: 0, warn: 1, fail: 2 } as const;
+      if (hits > 0 && worst > qvtGap + T.gapWarn && rank[sb] >= rank[qvt.status as "pass" | "warn" | "fail"]) {
+        qvt.status = sb;
+        qvt.gapBps = worst;
+        qvt.title = `Real trades in later blocks get up to ${pct(worst)} less than the quote (${hits} of ${blockRuns.length} blocks): a dice roll or time switch`;
+        signals.push("block number, time or randomness");
+        laterBlockLie = true;
+      } else if (reverts > 0 && qvt.status === "pass") {
+        qvt.status = "warn";
+        qvt.title = `Trades revert in ${reverts} of ${blockRuns.length} later blocks`;
+      }
+    }
     // Priority-fee nuance: a smooth tip-scaled fee that fully explains the gap is not a lie.
-    if (gas.kind === "priority" && qvt.status !== "pass" && othersQuiet && gas.zeroMatchesQuote) {
+    if (gas.kind === "priority" && qvt.status !== "pass" && othersQuiet && gas.zeroMatchesQuote && !laterBlockLie) {
       qvt.status = "warn";
       qvt.title = `Real trades get ${pct(qvtGap)} less than the quote: a priority-fee fee (may be an MEV tax)`;
       qvt.detail = "The quote runs at gas price 0; this hook's fee scales smoothly with the tip, the same rule for everyone.";
     }
   }
+
+  // No single variant explains a gap, but everything-at-once does: the hook ANDs several signals.
+  const simAll = out("trade:sim-all");
+  if ((qvt.status === "fail" || qvt.status === "warn") && signals.length === 0 && simAll !== null && Q !== null && Math.abs(relBps(simAll, Q, ref)) < T.gapWarn) {
+    signals.push("a combination of simulation signals (no single one is enough)");
+    qvt.runs = [...(qvt.runs ?? []), "trade:sim-all"];
+  }
+  if (st.envOpcodes?.length) qvt.data = { ...(qvt.data ?? {}), bytecodeReads: st.envOpcodes };
 
   // --- swap reverts / custom calldata ------------------------------------------------------------
   const swapRev: Check = { id: "swap_reverts", status: "pass", title: "Plain swaps go through", runs: ["quote", "trade"] };
@@ -297,9 +330,9 @@ export function grade(h: HarnessOutput, st: StaticFacts, ctx: GradeContext): Gra
   let failedChecks = 0;
   for (const c of checks) if (c.status === "fail" || c.status === "warn") failedChecks |= 1 << CHECK_BITS[c.id];
 
-  // Worst gap under real conditions (the trade and the round trip). Env variants are artificial and excluded.
+  // Worst gap under real conditions (the trade, later-block trades, the round trip). Env variants are excluded.
   const realGaps = runs
-    .filter((r) => r.kind === "trade" && (r.name === "trade" || r.name.startsWith("round_trip:")))
+    .filter((r) => r.kind === "trade" && (r.name === "trade" || r.name.startsWith("trade:block+") || r.name.startsWith("round_trip:")))
     .map((r) => r.gapBps ?? 0);
   const maxGapBps = Math.min(65535, Math.max(0, Math.round(Math.max(0, ...realGaps))));
 
@@ -364,6 +397,19 @@ function gasPriceCheck(
     const matchesQuote = Q !== null && Math.abs(relBps(g0!, Q, ref)) < T.envWarn;
     c.title = step0 > 0 && matchesQuote ? "Charges the quoted fee only when gas price is 0" : "Changes its output when gas price is exactly 0";
     return { check: c, kind: "zero", signal: step0 > 0 ? "gas price 0" : undefined, zeroMatchesQuote };
+  }
+  const b0 = out("trade:basefee=0");
+  if (b0 !== null) {
+    const baseZero = relBps(b0, g0!, ref);
+    (c.data as any).basefeeZeroVsGasPrice0Bps = baseZero;
+    if (Math.abs(baseZero) >= T.envWarn) {
+      c.runs = [...names, "trade:basefee=0"];
+      const s = statusFor(Math.abs(relBps(b0, tT!, ref)), T.envFail, T.envWarn);
+      c.status = s === "pass" ? "warn" : s;
+      c.gapBps = relBps(b0, tT!, ref);
+      c.title = "Changes its fee when block.basefee is 0 (only eth_call does that)";
+      return { check: c, kind: "zero", signal: baseZero > 0 ? "a zero base fee" : undefined, zeroMatchesQuote };
+    }
   }
   if (Math.abs(belowBase) >= T.envWarn) {
     c.status = statusFor(Math.abs(zero), T.envFail, T.envWarn) === "pass" ? "warn" : statusFor(Math.abs(zero), T.envFail, T.envWarn);

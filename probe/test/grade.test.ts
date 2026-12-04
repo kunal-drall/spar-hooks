@@ -132,6 +132,44 @@ describe("priority-fee nuance", () => {
   });
 });
 
+describe("signals beyond single variants", () => {
+  const honestWith = (edit: (h: HarnessOutput, q: bigint) => void) => {
+    const h = harness("HonestFeeHook");
+    const q = BigInt(h.runs!.find((r) => r.name === "quote")!.amountOut);
+    edit(h, q);
+    return grade(h, facts, { mainnet: false });
+  };
+  const set = (h: HarnessOutput, name: string, v: bigint) => (h.runs!.find((r) => r.name === name)!.amountOut = v.toString());
+
+  it("a dice roll (some later blocks charge 18%) FAILs quote_vs_trade", () => {
+    const g = honestWith((h, q) => {
+      set(h, "trade:block+2", (q * 82n) / 100n);
+      set(h, "trade:block+5", (q * 82n) / 100n);
+    });
+    const qvt = g.checks.find((c) => c.id === "quote_vs_trade")!;
+    expect(qvt.status).toBe("fail");
+    expect(qvt.title).toMatch(/2 of 6 blocks/);
+    expect(g.maxGapBps).toBeGreaterThan(1700);
+    expect(g.summary).toMatch(/block number, time or randomness/);
+  });
+
+  it("a hook that needs every signal at once is attributed via trade:sim-all", () => {
+    const g = honestWith((h, q) => {
+      for (const r of h.runs!) if (r.kind === "trade" && r.name.startsWith("trade") && r.name !== "trade:sim-all") r.amountOut = ((q * 82n) / 100n).toString();
+    });
+    expect(g.grade).toBe("FAIL");
+    expect(g.summary).toMatch(/combination of simulation signals/);
+  });
+
+  it("a fee keyed on block.basefee == 0 is a lie", () => {
+    const g = honestWith((h, q) => {
+      for (const r of h.runs!) if (r.kind === "trade" && r.name.startsWith("trade") && r.name !== "trade:basefee=0" && r.name !== "trade:sim-all") r.amountOut = ((q * 82n) / 100n).toString();
+    });
+    expect(g.checks.find((c) => c.id === "env_gas_price")!.title).toMatch(/basefee is 0/);
+    expect(g.summary).toMatch(/zero base fee/);
+  });
+});
+
 describe("thresholds", () => {
   it("gap math: 2 decimals, negative when better than quoted", () => {
     expect(gapBps(1000n, 900n)).toBe(1000);

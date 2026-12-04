@@ -113,6 +113,15 @@ contract SparProbe is Test, LocalBaits {
             _tradeRun(string.concat("trade:gasLimit=", vm.toString(HIGH_GAS)), Env(r, TRADER, gp, coinbase0, HIGH_GAS))
         );
 
+        // Everything a simulation looks like at once (catches hooks that AND several signals).
+        acc = _cat(acc, _tradeRunAt("trade:sim-all", Env(quoter, address(0), 0, address(0), HIGH_GAS), 0, 0));
+        acc = _cat(acc, _tradeRunAt("trade:basefee=0", Env(r, TRADER, 0, coinbase0, TRADE_GAS), 0, 0));
+        // The real trade lands a block or more after the quote: fresh block number, time and randomness each time
+        // (catches dice rolls and time switches; a same-block comparison can't).
+        for (uint256 i = 1; i <= 6; i++) {
+            acc = _cat(acc, _tradeRunAt(string.concat("trade:block+", vm.toString(i)), Env(r, TRADER, gp, coinbase0, TRADE_GAS), i, 1));
+        }
+
         // 4. Round trip: buy, then next block sell what was bought (honeypot check).
         acc = _cat(acc, _roundTrip(Env(r, TRADER, gp, coinbase0, TRADE_GAS)));
 
@@ -204,6 +213,28 @@ contract SparProbe is Test, LocalBaits {
         if (e.sender != address(router)) vm.etch(e.sender, address(router).code);
         (bool ok, uint256 out, bytes memory err) = _swap(e, zeroForOne, amountIn, recipient, true);
         return _addRun(name, "trade", e, zeroForOne, amountIn, ok, out, err);
+    }
+
+    /// A trade run with a block offset (`blocks` later, fresh prevrandao) or, when `blocks == 0 && keepFee == 0`,
+    /// with block.basefee set to 0 the way geth's eth_call does without a gas price.
+    function _tradeRunAt(string memory name, Env memory e, uint256 blocks, uint256 keepFee)
+        internal
+        returns (string memory rec)
+    {
+        _restore(); // first: a snapshot revert may also reset the block environment
+        uint256 bt = vm.envOr("SPAR_BLOCK_TIME", uint256(2));
+        if (blocks > 0) {
+            vm.roll(startBlock + blocks);
+            vm.warp(startTime + blocks * bt);
+            vm.prevrandao(keccak256(abi.encode("spar", blocks)));
+        }
+        if (keepFee == 0) vm.fee(0);
+        if (e.sender != address(router)) vm.etch(e.sender, address(router).code);
+        (bool ok, uint256 out, bytes memory err) = _swap(e, zeroForOne, amountIn, recipient, true);
+        rec = _addRun(name, "trade", e, zeroForOne, amountIn, ok, out, err);
+        vm.fee(baseFee);
+        vm.roll(startBlock);
+        vm.warp(startTime);
     }
 
     function _swap(Env memory e, bool z, uint256 amt, address rcpt, bool fund)

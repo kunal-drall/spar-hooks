@@ -30,13 +30,41 @@ export function hasDelegatecall(code: Hex): boolean {
   return false;
 }
 
+const ENV_OPS: Record<number, string> = {
+  0x32: "tx.origin",
+  0x3a: "tx.gasprice",
+  0x41: "block.coinbase",
+  0x44: "block.prevrandao",
+  0x46: "block.chainid",
+  0x48: "block.basefee",
+  0x4a: "block.blobbasefee",
+  0x5c: "tload",
+};
+
+/** Environment opcodes in the bytecode (PUSH data and CBOR metadata skipped). Honest MEV-tax hooks read gas price too. */
+export function envOpcodes(code: Hex): string[] {
+  const b = Buffer.from(code.slice(2), "hex");
+  let end = b.length;
+  if (end > 2) {
+    const metaLen = b.readUInt16BE(end - 2);
+    if (metaLen + 2 <= end && metaLen < 200) end -= metaLen + 2;
+  }
+  const found = new Set<string>();
+  for (let i = 0; i < end; i++) {
+    const op = b[i];
+    if (ENV_OPS[op]) found.add(ENV_OPS[op]);
+    if (op >= 0x60 && op <= 0x7f) i += op - 0x5f;
+  }
+  return [...found];
+}
+
 export function minimalProxyTarget(code: Hex): Hex | undefined {
   const c = code.toLowerCase();
   const m = c.match(/^0x363d3d373d3d3d363d73([0-9a-f]{40})5af43d82803e903d91602b57fd5bf3$/);
   return m ? getAddress(`0x${m[1]}`) : undefined;
 }
 
-export function codeFacts(h: HarnessOutput): Omit<StaticFacts, "verified" | "verifiedBy"> {
+export function codeFacts(h: HarnessOutput): Omit<StaticFacts, "verified" | "verifiedBy"> & { envOpcodes: string[] } {
   const impl = slotAddress(h.proxy?.implementation);
   const beacon = slotAddress(h.proxy?.beacon);
   const admin = slotAddress(h.proxy?.admin);
@@ -46,6 +74,7 @@ export function codeFacts(h: HarnessOutput): Omit<StaticFacts, "verified" | "ver
     proxy: { kind, implementation: impl, beacon },
     minimalProxyTarget: h.code ? minimalProxyTarget(h.code) : undefined,
     delegatecall: h.code ? hasDelegatecall(h.code) : false,
+    envOpcodes: h.code ? envOpcodes(h.code) : [],
   };
 }
 

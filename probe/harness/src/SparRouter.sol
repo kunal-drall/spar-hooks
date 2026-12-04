@@ -28,11 +28,30 @@ contract SparRouter is IUnlockCallback {
     }
 
     /// @notice Exact-input swap with no price limit. Returns the caller's balance delta.
+    /// Transient slot holding the caller, so hooks that ask `IMsgSender(sender).msgSender()` (as Uniswap's
+    /// routers and the V4Quoter answer) get the trader. Transient storage keeps the contract storage-free.
+    bytes32 internal constant MSG_SENDER_SLOT = keccak256("spar.router.msgSender");
+
+    function msgSender() external view returns (address who) {
+        bytes32 slot = MSG_SENDER_SLOT;
+        assembly ("memory-safe") {
+            who := tload(slot)
+        }
+    }
+
+    function _setSender() internal {
+        bytes32 slot = MSG_SENDER_SLOT;
+        assembly ("memory-safe") {
+            tstore(slot, caller())
+        }
+    }
+
     function swap(PoolKey calldata key, bool zeroForOne, uint256 amountIn, address recipient, bytes calldata hookData)
         external
         payable
         returns (int256 delta0, int256 delta1)
     {
+        _setSender();
         bytes memory r =
             manager.unlock(abi.encode(OP_SWAP, abi.encode(key, zeroForOne, amountIn, recipient, hookData)));
         (delta0, delta1) = abi.decode(r, (int256, int256));
@@ -48,6 +67,7 @@ contract SparRouter is IUnlockCallback {
         bytes32 salt,
         address recipient
     ) external payable returns (int256 delta0, int256 delta1) {
+        _setSender();
         bytes memory r = manager.unlock(
             abi.encode(OP_MODIFY, abi.encode(key, tickLower, tickUpper, liquidityDelta, salt, recipient))
         );
