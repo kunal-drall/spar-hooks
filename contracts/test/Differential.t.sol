@@ -36,9 +36,7 @@ contract DifferentialTest is Test, Deployers {
         swapRouter.swap(
             k,
             SwapParams({
-                zeroForOne: true,
-                amountSpecified: -int256(uint256(AMT)),
-                sqrtPriceLimitX96: TickMath.MIN_SQRT_PRICE + 1
+                zeroForOne: true, amountSpecified: -int256(uint256(AMT)), sqrtPriceLimitX96: TickMath.MIN_SQRT_PRICE + 1
             }),
             PoolSwapTest.TestSettings({takeClaims: false, settleUsingBurn: false}),
             ""
