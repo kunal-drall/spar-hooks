@@ -10,13 +10,14 @@
 //
 // Env: SPAR_RPC_URL (default from the deployment file, else :8545), SPAR_ENGINE_URL (default :8787; falls
 // back to a mock engine on :8788 that serves specs/fixtures), SPAR_DEPLOYMENTS, DEMO_PAUSE_MS.
+import "../lib/env.ts";
 import { parseArgs } from "node:util";
 import type { AddressInfo } from "node:net";
 import type { Hex } from "../../specs/report.ts";
 import { EngineClient } from "../lib/engine.ts";
 import { shortAddr } from "../lib/flags.ts";
 import { checkHook, compactReport, preflightRoute, type CompactVerdict, type RouteVerdict } from "../lib/tools.ts";
-import { discoverPools, feeLabel, fmt, gapBps, openMarket, parseAmount, quote, swapGuarded, swapPlain, type Market, type Pool, type Quote } from "./market.ts";
+import { discoverPools, feeLabel, fmt, gapBps, openMarket, parseAmount, poolName, quote, swapGuarded, swapPlain, type Market, type Quote, type SparOutcome } from "./market.ts";
 import * as ui from "./ui.ts";
 
 const { values: argv } = parseArgs({
@@ -53,8 +54,57 @@ export async function connectEngine(): Promise<{ engine: EngineClient; label: st
   return { engine: new EngineClient(`http://localhost:${port}`), label: `in-process mock engine on :${port} (fixtures)`, close: () => srv.close() };
 }
 
-function poolName(p: Pool): string {
-  return `${ui.bold(p.letter)} ${shortAddr(p.key.hooks)}${p.label ? ui.dim(` ${p.label}`) : ""}`;
+/** The Spar agent without an LLM: preflight pools best-quote first, take the first cleared one, fill via GuardedSwap. */
+async function deterministicSparAgent(m: Market, engine: EngineClient, quotes: Quote[], amountIn: bigint, slippageBps: bigint): Promise<SparOutcome> {
+  ui.section("3 · Spar agent", "vets every hook before it swaps");
+  let chosen: { q: Quote; route: RouteVerdict } | null = null;
+  const onchain = m.dep.guardedSwap ? { publicClient: m.publicClient, guardedSwap: m.dep.guardedSwap } : undefined;
+  for (const q of quotes) {
+    if (q.amountOut === null) continue;
+    const hop = { poolKey: q.pool.key, zeroForOne: true };
+    ui.tool("spar_preflight_route", `pool ${q.pool.letter}, hook ${shortAddr(q.pool.key.hooks)}`);
+    const route = await preflightRoute(engine, { chainId: m.chainId, hops: [hop] }, { onchain });
+    const h = route.hops[0];
+    let ev: CompactVerdict | null = null;
+    if (h.grade) {
+      const rep = await engine.report(m.chainId, q.pool.key.hooks).catch(() => null);
+      ev = rep ? compactReport(rep) : null;
+    }
+    if (!ev && h.needsVerdict) {
+      ui.tool("spar_check_hook", shortAddr(q.pool.key.hooks));
+      const v = await checkHook(engine, { chainId: m.chainId, hook: q.pool.key.hooks }).catch(() => null);
+      ev = v && "grade" in v ? v : null;
+    }
+    const grade = h.grade ?? ev?.grade ?? null;
+    const chainNote = route.onchain?.checked
+      ? route.onchain.ok
+        ? ui.green("GuardedSwap.preflight: cleared")
+        : ui.red(`GuardedSwap.preflight: ${route.onchain.reason}`)
+      : "";
+    ui.info(`${poolName(q.pool)}  ${ui.gradeColor(grade)}  ${ev ? `gap ${ev.maxGapBps} bps` : h.needsVerdict ? "" : ui.dim("no swap-touching hook")}  ${chainNote}`);
+    if (ev?.exposingVariant) ui.info(ui.dim(`  exposed by ${ev.exposingVariant.run}: "${ev.exposingVariant.title}"`));
+    else if (ev && ev.grade !== "PASS") ui.info(ui.dim(`  ${ev.findings[0] ?? ev.summary}`));
+    const skip = !route.ok || grade === "FAIL" || grade === "WARN";
+    if (skip) {
+      ui.info(`  ${ui.red("✗ skip")} ${ui.dim(route.ok ? `Spar grade ${grade}: never route through it` : (h.refusal ?? "refused") + " — " + (h.reason ?? ""))}`);
+      continue;
+    }
+    ui.info(`  ${ui.green("✓ use")}  ${ui.dim(route.summary)}`);
+    chosen = { q, route };
+    break;
+  }
+  if (!chosen) throw new Error("no cleared pool for this pair; the Spar agent refuses to trade");
+
+  const quoted = chosen.q.amountOut!;
+  const minOut = (quoted * (10_000n - slippageBps)) / 10_000n;
+  ui.step(`GuardedSwap.swapExactIn via pool ${poolName(chosen.q.pool)}, min-out ${fmt(m, minOut)} ${m.symbol} ${ui.dim(`(quote −${Number(slippageBps) / 100}%)`)}`);
+  const good = await swapGuarded(m, chosen.q.pool, amountIn, minOut);
+  const goodGap = gapBps(quoted, good.received);
+  ui.info(`${ui.dim("tx")}        ${good.hash.slice(0, 18)}… ${ui.dim(`block ${good.block}`)}`);
+  ui.info(`${ui.dim("quoted")}    ${fmt(m, quoted)} ${m.symbol}`);
+  ui.info(`${ui.dim("received")}  ${ui.greenBold(fmt(m, good.received))} ${m.symbol}  ${ui.green(`gap ${goodGap} bps`)}`);
+
+  return { pool: chosen.q.pool, quoted, result: good };
 }
 
 async function main() {
@@ -69,12 +119,6 @@ async function main() {
     ui.info(`${ui.dim("intent")}   ${ui.bold(`"swap ${argv.amount} ETH for ${m.symbol} at the best price"`)}`);
     ui.info(`${ui.dim("engine")}   ${engineLabel}`);
     ui.info(`${ui.dim("deploy")}   ${m.dep.path.replace(/.*spar-hooks\//, "")}`);
-
-    if (argv.llm) {
-      const { runLlmAgent } = await import("./llm.ts");
-      await runLlmAgent({ market: m, engine, amountIn, slippageBps });
-      return;
-    }
 
     // ------------------------------------------------------------ discover and quote
     ui.section("1 · Discover and quote", "PoolManager pools · V4Quoter");
@@ -104,58 +148,20 @@ async function main() {
     await ui.beat();
 
     // ------------------------------------------------------------ spar agent
-    ui.section("3 · Spar agent", "vets every hook before it swaps");
-    let chosen: { q: Quote; route: RouteVerdict } | null = null;
-    const onchain = m.dep.guardedSwap ? { publicClient: m.publicClient, guardedSwap: m.dep.guardedSwap } : undefined;
-    for (const q of quotes) {
-      if (q.amountOut === null) continue;
-      const hop = { poolKey: q.pool.key, zeroForOne: true };
-      ui.tool("spar_preflight_route", `pool ${q.pool.letter}, hook ${shortAddr(q.pool.key.hooks)}`);
-      const route = await preflightRoute(engine, { chainId: m.chainId, hops: [hop] }, { onchain });
-      const h = route.hops[0];
-      let ev: CompactVerdict | null = null;
-      if (h.grade) {
-        const rep = await engine.report(m.chainId, q.pool.key.hooks).catch(() => null);
-        ev = rep ? compactReport(rep) : null;
-      }
-      if (!ev && h.needsVerdict) {
-        ui.tool("spar_check_hook", shortAddr(q.pool.key.hooks));
-        const v = await checkHook(engine, { chainId: m.chainId, hook: q.pool.key.hooks }).catch(() => null);
-        ev = v && "grade" in v ? v : null;
-      }
-      const grade = h.grade ?? ev?.grade ?? null;
-      const chainNote = route.onchain?.checked
-        ? route.onchain.ok
-          ? ui.green("GuardedSwap.preflight: cleared")
-          : ui.red(`GuardedSwap.preflight: ${route.onchain.reason}`)
-        : "";
-      ui.info(`${poolName(q.pool)}  ${ui.gradeColor(grade)}  ${ev ? `gap ${ev.maxGapBps} bps` : h.needsVerdict ? "" : ui.dim("no swap-touching hook")}  ${chainNote}`);
-      if (ev?.exposingVariant) ui.info(ui.dim(`  exposed by ${ev.exposingVariant.run}: "${ev.exposingVariant.title}"`));
-      else if (ev && ev.grade !== "PASS") ui.info(ui.dim(`  ${ev.findings[0] ?? ev.summary}`));
-      const skip = !route.ok || grade === "FAIL" || grade === "WARN";
-      if (skip) {
-        ui.info(`  ${ui.red("✗ skip")} ${ui.dim(route.ok ? `Spar grade ${grade}: never route through it` : (h.refusal ?? "refused") + " — " + (h.reason ?? ""))}`);
-        continue;
-      }
-      ui.info(`  ${ui.green("✓ use")}  ${ui.dim(route.summary)}`);
-      chosen = { q, route };
-      break;
+    let spar: SparOutcome;
+    if (argv.llm) {
+      const { runLlmAgent } = await import("./llm.ts");
+      spar = await runLlmAgent({ market: m, engine, amountIn, pools: quotes.map((q) => q.pool) });
+    } else {
+      spar = await deterministicSparAgent(m, engine, quotes, amountIn, slippageBps);
     }
-    if (!chosen) throw new Error("no cleared pool for this pair; the Spar agent refuses to trade");
-
-    const quoted = chosen.q.amountOut!;
-    const minOut = (quoted * (10_000n - slippageBps)) / 10_000n;
-    ui.step(`GuardedSwap.swapExactIn via pool ${poolName(chosen.q.pool)}, min-out ${fmt(m, minOut)} ${m.symbol} ${ui.dim(`(quote −${Number(slippageBps) / 100}%)`)}`);
-    const good = await swapGuarded(m, chosen.q.pool, amountIn, minOut);
-    const goodGap = gapBps(quoted, good.received);
-    ui.info(`${ui.dim("tx")}        ${good.hash.slice(0, 18)}… ${ui.dim(`block ${good.block}`)}`);
-    ui.info(`${ui.dim("quoted")}    ${fmt(m, quoted)} ${m.symbol}`);
-    ui.info(`${ui.dim("received")}  ${ui.greenBold(fmt(m, good.received))} ${m.symbol}  ${ui.green(`gap ${goodGap} bps`)}`);
+    const good = spar.result;
+    const goodGap = gapBps(spar.quoted, good.received);
     await ui.beat();
 
     // ------------------------------------------------------------ enforcement
     ui.section("4 · On-chain enforcement", "force the liar through GuardedSwap");
-    const liar = quotes.find((q) => q !== chosen!.q && /liar/i.test(q.pool.label)) ?? best;
+    const liar = quotes.find((q) => q.pool !== spar.pool && /liar/i.test(q.pool.label)) ?? best;
     ui.step(`send swapExactIn through pool ${poolName(liar.pool)} anyway`);
     const forced = await swapGuarded(m, liar.pool, amountIn, 0n, { forceSend: true });
     if (forced.status === "reverted") {
@@ -172,7 +178,7 @@ async function main() {
     ui.table([
       [ui.dim("agent"), ui.dim("pool"), ui.dim(`received (${m.symbol})`), ui.dim("vs its quote")],
       ["naive", poolName(best.pool), ui.red(fmt(m, naive.received)), ui.red(`−${(naiveGap / 100).toFixed(2)}%`)],
-      ["spar", poolName(chosen.q.pool), ui.green(fmt(m, good.received)), ui.green(goodGap === 0 ? "exact" : `−${(goodGap / 100).toFixed(2)}%`)],
+      [argv.llm ? "spar (claude)" : "spar", poolName(spar.pool), ui.green(fmt(m, good.received)), ui.green(goodGap === 0 ? "exact" : `−${(goodGap / 100).toFixed(2)}%`)],
     ]);
     ui.info("");
     ui.info(ui.bold(`The Spar agent got ${extra.toFixed(1)}% more ${m.symbol} for the same ${argv.amount} ETH, from a pool with a worse quote.`));

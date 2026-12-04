@@ -8,6 +8,7 @@
 //   SPAR_RPC_URL       RPC of the local demo fork, for the on-chain GuardedSwap.preflight (default http://127.0.0.1:8545)
 //   SPAR_GUARDED_SWAP  GuardedSwap address on that fork (default: read from contracts/deployments/31337.json)
 //   SPAR_WEB_URL       web app base URL for report links (default http://localhost:5173)
+import "../lib/env.ts";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";

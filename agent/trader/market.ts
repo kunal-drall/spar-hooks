@@ -8,6 +8,7 @@ import { loadDeployments, type Deployments } from "../lib/deployments.ts";
 import { EngineClient } from "../lib/engine.ts";
 import { DYNAMIC_FEE, shortAddr } from "../lib/flags.ts";
 import type { PoolKeyJson } from "../lib/engine.ts";
+import * as ui from "./ui.ts";
 
 export const ETH = "0x0000000000000000000000000000000000000000" as Hex;
 const MIN_SQRT_PRICE_PLUS_1 = 4295128740n;
@@ -232,6 +233,17 @@ export async function swapGuarded(
     gas: SWAP_GAS,
   });
   return { ...(await settle(m, who, before, hash)), revert };
+}
+
+export function poolName(p: Pool): string {
+  return `${ui.bold(p.letter)} ${shortAddr(p.key.hooks)}${p.label ? ui.dim(` ${p.label}`) : ""}`;
+}
+
+/** What a Spar agent (deterministic or LLM) did: the pool it chose, its quote there, and the fill. */
+export interface SparOutcome {
+  pool: Pool;
+  quoted: bigint;
+  result: SwapResult;
 }
 
 export function fmt(m: Market, x: bigint | null, digits = 4): string {
