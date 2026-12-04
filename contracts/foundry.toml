@@ -16,3 +16,4 @@ remappings = [
   "openzeppelin-contracts/=lib/v4-periphery/lib/v4-core/lib/openzeppelin-contracts/",
   "@openzeppelin/=lib/v4-periphery/lib/v4-core/lib/openzeppelin-contracts/"
 ]
+fs_permissions = [{ access = "read-write", path = "./deployments" }]
