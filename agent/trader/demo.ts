@@ -124,6 +124,16 @@ async function main() {
   const slippageBps = BigInt(argv.slippage!);
   const m = await openMarket({ rpcUrl: argv.rpc });
   const { engine, label: engineLabel, close } = await connectEngine();
+  if (argv.reset) {
+    // Verdicts posted inside the snapshot would be rolled back with it, and the engine returns cached probes
+    // for 10 minutes without posting again. So make sure every hook's verdict is on-chain before the snapshot.
+    process.stderr.write(ui.dim("preparing: making sure every pool's hook has its verdict on-chain (not part of the take)…\n"));
+    const onchain = m.dep.guardedSwap ? { publicClient: m.publicClient, guardedSwap: m.dep.guardedSwap } : undefined;
+    for (const p of await discoverPools(m)) {
+      await preflightRoute(engine, { chainId: m.chainId, hops: [{ poolKey: p.key, zeroForOne: true }] }, { onchain }).catch(() => null);
+    }
+    if (process.stdout.isTTY) process.stdout.write("\x1b[2J\x1b[H"); // clear the screen for the take
+  }
   const snap = argv.reset ? await m.snapshot() : null;
 
   try {

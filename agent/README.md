@@ -58,7 +58,7 @@ On the team demo fork (`contracts/script/demo-local.sh up`, anvil :8545):
 
 ```sh
 npm run trader                 # deterministic
-npm run trader -- --reset      # snapshot first, revert at the end (repeatable takes for the video)
+npm run trader -- --reset      # repeatable takes: posts any missing verdicts first, then snapshot, run, revert
 npm run trader -- --llm        # Claude (claude-opus-5-5) decides; needs ANTHROPIC_API_KEY in agent/.env
 DEMO_PAUSE_MS=1200 npm run trader   # pauses between sections for recording
 ```
