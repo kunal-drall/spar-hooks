@@ -1,7 +1,7 @@
 {
   "chainId": 31337,
   "forkOf": 1301,
-  "deployBlock": 69565354,
+  "deployBlock": 69565660,
   "deployer": "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266",
   "attester": "0x70997970C51812dc3A010C7d01b50e0d17dc79C8",
   "poolManager": "0x00B036B58a818B1BC34d502D3fE730Db729e62AC",
