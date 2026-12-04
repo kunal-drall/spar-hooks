@@ -5,7 +5,8 @@
 //   anvil --port 8547 --silent &           # chain id 31337
 //   (cd agent/devnet && forge build)
 //   npx tsx agent/devnet/setup.ts          # writes agent/devnet/deployments/31337.json
-//   SPAR_SKIP_VERDICTS=1 ...               # leave the registry empty
+//   SPAR_POST_VERDICTS=1 ...               # also post verdicts now (default: leave the registry empty,
+//                                          # like demo-local.sh; the engine posts them after probing)
 //
 // Hooks are placed at the same addresses as specs/fixtures so the mock engine's reports line up.
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -130,7 +131,7 @@ for (const p of poolSpecs) {
 }
 
 // Verdicts, as the Spar attester would post them after probing (grades from specs/fixtures).
-if (!process.env.SPAR_SKIP_VERDICTS) {
+if (process.env.SPAR_POST_VERDICTS === "1") {
   const block = BigInt(await pub.getBlockNumber());
   const now = BigInt(Math.floor(Date.now() / 1000));
   const verdicts: Array<[keyof typeof hooks, number, number, number]> = [
@@ -175,6 +176,7 @@ const out = {
   note: "agent/devnet test chain (anvil :8547). Same shape the agent expects from contracts/deployments/31337.json.",
   rpcUrl: RPC,
   startBlock,
+  attester: deployer,
   poolManager,
   quoter,
   router,

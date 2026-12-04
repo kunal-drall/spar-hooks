@@ -6,12 +6,13 @@
 //
 //   npm run trader                       # deterministic
 //   npm run trader -- --llm              # Claude decides, using the Spar tools (needs ANTHROPIC_API_KEY)
-//   npm run trader -- --amount 0.25 --keep
+//   npm run trader -- --amount 0.25 --reset    # --reset: evm_snapshot first, evm_revert at the end
 //
 // Env: SPAR_RPC_URL (default from the deployment file, else :8545), SPAR_ENGINE_URL (default :8787; falls
 // back to a mock engine on :8788 that serves specs/fixtures), SPAR_DEPLOYMENTS, DEMO_PAUSE_MS.
 import "../lib/env.ts";
 import { parseArgs } from "node:util";
+import { getAddress } from "viem";
 import type { AddressInfo } from "node:net";
 import type { Hex } from "../../specs/report.ts";
 import { EngineClient } from "../lib/engine.ts";
@@ -24,7 +25,7 @@ const { values: argv } = parseArgs({
   options: {
     llm: { type: "boolean", default: false },
     amount: { type: "string", default: "0.1" },
-    keep: { type: "boolean", default: false }, // keep the chain state instead of reverting to the snapshot
+    reset: { type: "boolean", default: false }, // snapshot the chain first and revert at the end (repeatable takes)
     rpc: { type: "string" },
     slippage: { type: "string", default: "50" }, // bps, for the Spar agent's min-out
   },
@@ -47,6 +48,7 @@ export async function connectEngine(): Promise<{ engine: EngineClient; label: st
   } catch {
     /* start one */
   }
+  process.env.MOCK_QUIET ??= "1";
   const { createMockEngine } = await import("../mock-engine/server.ts");
   const srv = createMockEngine();
   await new Promise<void>((r, j) => srv.once("error", j).listen(8788, r));
@@ -63,7 +65,11 @@ async function deterministicSparAgent(m: Market, engine: EngineClient, quotes: Q
     if (q.amountOut === null) continue;
     const hop = { poolKey: q.pool.key, zeroForOne: true };
     ui.tool("spar_preflight_route", `pool ${q.pool.letter}, hook ${shortAddr(q.pool.key.hooks)}`);
-    const route = await preflightRoute(engine, { chainId: m.chainId, hops: [hop] }, { onchain });
+    const route = await preflightRoute(
+      engine,
+      { chainId: m.chainId, hops: [hop] },
+      { onchain, onProgress: (msg) => (msg.startsWith("spar_check_hook") ? ui.tool("spar_check_hook", shortAddr(getAddress(msg.split(" ")[1]))) : ui.info(ui.dim(msg))) },
+    );
     const h = route.hops[0];
     let ev: CompactVerdict | null = null;
     if (h.grade) {
@@ -78,15 +84,21 @@ async function deterministicSparAgent(m: Market, engine: EngineClient, quotes: Q
     const grade = h.grade ?? ev?.grade ?? null;
     const chainNote = route.onchain?.checked
       ? route.onchain.ok
-        ? ui.green("GuardedSwap.preflight: cleared")
-        : ui.red(`GuardedSwap.preflight: ${route.onchain.reason}`)
+        ? ui.green(`on-chain: ${h.needsVerdict ? `${h.onchainGrade}, cleared` : "no verdict needed"}`)
+        : ui.red(`on-chain: ${h.onchainGrade} → ${route.onchain.reason}`)
       : "";
     ui.info(`${poolName(q.pool)}  ${ui.gradeColor(grade)}  ${ev ? `gap ${ev.maxGapBps} bps` : h.needsVerdict ? "" : ui.dim("no swap-touching hook")}  ${chainNote}`);
-    if (ev?.exposingVariant) ui.info(ui.dim(`  exposed by ${ev.exposingVariant.run}: "${ev.exposingVariant.title}"`));
+    if (ev?.exposingVariant) ui.info(ui.dim(`  ${ev.grade === "FAIL" ? "exposed by" : "seen in"} ${ev.exposingVariant.run}: "${ev.exposingVariant.title}"`));
     else if (ev && ev.grade !== "PASS") ui.info(ui.dim(`  ${ev.findings[0] ?? ev.summary}`));
     const skip = !route.ok || grade === "FAIL" || grade === "WARN";
     if (skip) {
-      ui.info(`  ${ui.red("✗ skip")} ${ui.dim(route.ok ? `Spar grade ${grade}: never route through it` : (h.refusal ?? "refused") + " — " + (h.reason ?? ""))}`);
+      const why =
+        grade === "FAIL"
+          ? `Spar FAIL: never route through it · ${h.guardedSwapWouldRefuse ? `GuardedSwap reverts ${h.refusal}` : "GuardedSwap would let it through (no swap-touching hook); the agent still refuses"}`
+          : grade === "WARN"
+            ? "WARN: only with the user's explicit consent (allowWarn)"
+            : `${h.refusal ?? "refused"}: ${h.reason ?? ""}`;
+      ui.info(`  ${ui.red("✗ skip")}  ${ui.dim(why)}`);
       continue;
     }
     ui.info(`  ${ui.green("✓ use")}  ${ui.dim(route.summary)}`);
@@ -112,7 +124,7 @@ async function main() {
   const slippageBps = BigInt(argv.slippage!);
   const m = await openMarket({ rpcUrl: argv.rpc });
   const { engine, label: engineLabel, close } = await connectEngine();
-  const snap = await m.snapshot();
+  const snap = argv.reset ? await m.snapshot() : null;
 
   try {
     ui.banner("SPAR · trading agent demo", `chain ${m.chainId} · ${new URL(m.rpcUrl).host}`);
@@ -125,7 +137,11 @@ async function main() {
     const pools = await discoverPools(m);
     ui.step(`found ${pools.length} ETH/${m.symbol} pools`);
     const quotes: Quote[] = await Promise.all(pools.map((p) => quote(m, p, amountIn)));
-    quotes.sort((a, b) => (b.amountOut ?? -1n) > (a.amountOut ?? -1n) ? 1 : -1);
+    // Best quote first; ties keep deployment order (stable sort).
+    quotes.sort((a, b) => {
+      const x = a.amountOut ?? -1n, y = b.amountOut ?? -1n;
+      return x === y ? 0 : y > x ? 1 : -1;
+    });
     const best = quotes[0];
     ui.table([
       [ui.dim("pool / hook"), ui.dim("fee"), ui.dim(`quote (${m.symbol})`), ""],
@@ -183,7 +199,7 @@ async function main() {
     ui.info("");
     ui.info(ui.bold(`The Spar agent got ${extra.toFixed(1)}% more ${m.symbol} for the same ${argv.amount} ETH, from a pool with a worse quote.`));
   } finally {
-    if (!argv.keep) await m.revert(snap).catch(() => {});
+    if (snap) await m.revert(snap).catch(() => {});
     close?.();
   }
 }
