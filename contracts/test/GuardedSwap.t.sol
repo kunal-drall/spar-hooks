@@ -332,4 +332,33 @@ contract GuardedSwapTest is Test, Deployers {
         assertEq(bad, type(uint256).max);
         assertEq(reason, bytes4(0));
     }
+
+    // ------------------------------------------------------------------ gas (snapshots/GuardedSwap.json)
+
+    function test_gas_swap() public {
+        _post(honest, IVerdictRegistry.Grade.Pass);
+        vm.txGasPrice(1 gwei);
+        guard.swapExactIn(_path(_hop(honestKey, true, 0)), currency0, AMT, 0, recipient, block.timestamp, false);
+        vm.snapshotGasLastCall("GuardedSwap", "swapExactIn 1 hop ERC20, verdict check");
+        guard.swapExactIn(_path(_hop(lpTrapKey, true, 0)), currency0, AMT, 0, recipient, block.timestamp, false);
+        vm.snapshotGasLastCall("GuardedSwap", "swapExactIn 1 hop ERC20, no-swap-flag hook (check skipped)");
+        guard.swapExactIn{value: AMT}(
+            _path(_hop(ethKey, true, 0)), CurrencyLibrary.ADDRESS_ZERO, AMT, 0, recipient, block.timestamp, false
+        );
+        vm.snapshotGasLastCall("GuardedSwap", "swapExactIn 1 hop native ETH in");
+        guard.swapExactIn{value: AMT}(
+            _path(_hop(ethKey, true, 0), _hop(honestKey, false, 0)),
+            CurrencyLibrary.ADDRESS_ZERO,
+            AMT,
+            0,
+            recipient,
+            block.timestamp,
+            false
+        );
+        vm.snapshotGasLastCall("GuardedSwap", "swapExactIn 2 hops ETH -> token1 -> token0");
+        guard.preflight(_path(_hop(ethKey, true, 0), _hop(honestKey, false, 0)), false);
+        vm.snapshotGasLastCall("GuardedSwap", "preflight 2 hops");
+        registry.isCleared(honest, false);
+        vm.snapshotGasLastCall("VerdictRegistry", "isCleared");
+    }
 }

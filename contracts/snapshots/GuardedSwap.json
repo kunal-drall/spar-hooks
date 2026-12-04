@@ -1,0 +1,7 @@
+{
+  "preflight 2 hops": "26582",
+  "swapExactIn 1 hop ERC20, no-swap-flag hook (check skipped)": "135646",
+  "swapExactIn 1 hop ERC20, verdict check": "173724",
+  "swapExactIn 1 hop native ETH in": "141625",
+  "swapExactIn 2 hops ETH -> token1 -> token0": "195932"
+}
