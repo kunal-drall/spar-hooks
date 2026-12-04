@@ -28,8 +28,9 @@ contract SparProbe is Test, LocalBaits {
     using StateLibrary for IPoolManager;
     using PoolIdLibrary for PoolKey;
 
-    /// A plain EOA used as tx.origin and caller for real trades.
-    address internal constant TRADER = address(0xE0A01);
+    /// The EOA used as tx.origin, caller and recipient of real trades. Fresh and random-looking per probe
+    /// (SPAR_TRADER), with a realistic nonce and ETH balance, so a hook can't recognise the probe by address.
+    address internal TRADER;
     address internal constant LOCAL_COINBASE = 0x4200000000000000000000000000000000000011;
     uint160 internal constant SQRT_PRICE_1_1 = 79228162514264337593543950336;
     /// eth_call style gas allowance for quotes and for the high-gas variant.
@@ -66,11 +67,13 @@ contract SparProbe is Test, LocalBaits {
     function test_probe() public {
         mode = vm.envOr("SPAR_MODE", string("fork"));
         string memory outPath = vm.envString("SPAR_OUT");
-        recipient = makeAddr("spar.recipient");
+        TRADER = vm.envOr("SPAR_TRADER", address(uint160(uint256(keccak256(abi.encode("spar.trader", block.timestamp))))));
+        recipient = TRADER;
         zeroForOne = vm.envOr("SPAR_ZERO_FOR_ONE", true);
 
         if (_eq(mode, "local")) _setupLocal();
         else _setupFork();
+        _disguise();
 
         tip = vm.envOr("SPAR_TIP_WEI", uint256(1 gwei));
         baseFee = block.basefee;
@@ -105,6 +108,7 @@ contract SparProbe is Test, LocalBaits {
         acc = _cat(acc, _tradeRun("trade:tip=0", Env(r, TRADER, baseFee, coinbase0, TRADE_GAS)));
         acc = _cat(acc, _tradeRun("trade:tip=2x", Env(r, TRADER, baseFee + 2 * tip, coinbase0, TRADE_GAS)));
         acc = _cat(acc, _tradeRun("trade:tip=5x", Env(r, TRADER, baseFee + 5 * tip, coinbase0, TRADE_GAS)));
+        acc = _cat(acc, _tradeRunAt("trade:basefee=0", Env(r, TRADER, 0, coinbase0, TRADE_GAS), 0, 0));
         acc = _cat(acc, _tradeRun("trade:sender=quoter", Env(quoter, TRADER, gp, coinbase0, TRADE_GAS)));
         acc = _cat(acc, _tradeRun("trade:origin=0x0", Env(r, address(0), gp, coinbase0, TRADE_GAS)));
         acc = _cat(acc, _tradeRun("trade:coinbase=0x0", Env(r, TRADER, gp, address(0), TRADE_GAS)));
@@ -115,7 +119,6 @@ contract SparProbe is Test, LocalBaits {
 
         // Everything a simulation looks like at once (catches hooks that AND several signals).
         acc = _cat(acc, _tradeRunAt("trade:sim-all", Env(quoter, address(0), 0, address(0), HIGH_GAS), 0, 0));
-        acc = _cat(acc, _tradeRunAt("trade:basefee=0", Env(r, TRADER, 0, coinbase0, TRADE_GAS), 0, 0));
         // The real trade lands a block or more after the quote: fresh block number, time and randomness each time
         // (catches dice rolls and time switches; a same-block comparison can't).
         for (uint256 i = 1; i <= 6; i++) {
@@ -137,6 +140,20 @@ contract SparProbe is Test, LocalBaits {
     }
 
     // ------------------------------------------------------------------ setup
+
+    /// Router code at a random-looking address (SPAR_ROUTER) instead of forge's predictable CREATE address,
+    /// and a trader with history: a nonce and some ETH. Clears any code at both (EIP-7702 delegations on forks).
+    function _disguise() internal {
+        address at = vm.envOr("SPAR_ROUTER", address(0));
+        if (at != address(0)) {
+            vm.etch(at, address(router).code);
+            if (address(router).balance > 0) vm.deal(at, address(router).balance);
+            router = SparRouter(payable(at));
+        }
+        vm.etch(TRADER, "");
+        vm.setNonce(TRADER, uint64(vm.envOr("SPAR_TRADER_NONCE", uint256(37))));
+        vm.deal(TRADER, vm.envOr("SPAR_TRADER_ETH", uint256(0.42 ether)));
+    }
 
     function _setupFork() internal {
         manager = IPoolManager(vm.envAddress("SPAR_POOL_MANAGER"));

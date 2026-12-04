@@ -158,6 +158,7 @@ export async function warmFork(
   zeroForOne: boolean,
   amountIn: bigint,
   log?: (msg: string) => void,
+  disguise?: { trader: Hex; router: Hex },
 ): Promise<string | null> {
   if (!accelEnabled() || chain.local) return null;
   const t0 = Date.now();
@@ -170,7 +171,9 @@ export async function warmFork(
         .request({ method: "eth_createAccessList" as any, params: [{ gas: "0x1c9c380", ...call }, at] as any })
         .then((r: any) => (r?.accessList ?? []) as AL)
         .catch(() => [] as AL);
-    const holders = [...HARNESS_ACCOUNTS.slice(1, 4), chain.quoter, chain.poolManager];
+    const extra: Hex[] = disguise ? [disguise.trader, disguise.router] : [];
+    const routerAddr = disguise?.router ?? HARNESS_ACCOUNTS[1];
+    const holders = [...HARNESS_ACCOUNTS.slice(1, 4), ...extra, chain.quoter, chain.poolManager];
     const tokens = [key.currency0, key.currency1].filter((t) => BigInt(t) !== 0n);
     const calls: { to: Hex; data: Hex; from?: Hex }[] = [
       // The quote in both directions (the round trip sells back).
@@ -188,7 +191,7 @@ export async function warmFork(
       ...tokens.flatMap((t) => [
         { to: t, data: encodeFunctionData({ abi: ERC20_ABI, functionName: "symbol" }) },
         { to: t, data: encodeFunctionData({ abi: ERC20_ABI, functionName: "decimals" }) },
-        ...[HARNESS_ACCOUNTS[1], HARNESS_ACCOUNTS[2]].map((to) => ({
+        ...[routerAddr, disguise?.trader ?? HARNESS_ACCOUNTS[2]].map((to) => ({
           to: t,
           from: chain.poolManager,
           data: encodeFunctionData({ abi: ERC20_ABI, functionName: "transfer", args: [to, 1n] }),
@@ -201,7 +204,7 @@ export async function warmFork(
       up.getBlock({ blockNumber: block }).catch(() => null),
     ]);
     if (header?.miner) lists.push([{ address: header.miner, storageKeys: [] }]);
-    if (slot0) lists.push([{ address: chain.poolManager, storageKeys: lpSlots(poolIdOf(key), Number(slot0[1]), key.tickSpacing, HARNESS_ACCOUNTS[1]) }]);
+    if (slot0) lists.push([{ address: chain.poolManager, storageKeys: lpSlots(poolIdOf(key), Number(slot0[1]), key.tickSpacing, routerAddr) }]);
     // L1Block fields, block-hash history for the blocks the harness rolls to, the cheatcode "failed" slot.
     lists.push([{ address: OP_PREDEPLOYS[0], storageKeys: Array.from({ length: 9 }, (_, i) => toHex(i, { size: 32 })) }]);
     lists.push([{ address: HISTORY, storageKeys: Array.from({ length: 16 }, (_, i) => toHex((block + BigInt(i) - 3n) % 8191n, { size: 32 })) }]);
@@ -210,7 +213,7 @@ export async function warmFork(
     lists.push([{ address: key.hooks, storageKeys: [...PROXY_SLOTS] }]);
     const c = await ensureAnvil(chain.forkRpc, block);
     const accounts = new Set<string>(
-      [chain.quoter, chain.poolManager, key.hooks, key.currency0, key.currency1, ...HARNESS_ACCOUNTS, ...OP_PREDEPLOYS, HISTORY, VM_ADDR].map((a) =>
+      [chain.quoter, chain.poolManager, key.hooks, key.currency0, key.currency1, ...HARNESS_ACCOUNTS, ...extra, ...OP_PREDEPLOYS, HISTORY, VM_ADDR].map((a) =>
         a.toLowerCase(),
       ),
     );

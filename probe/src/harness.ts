@@ -2,7 +2,8 @@
 import { spawn } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
-import { randomUUID } from "node:crypto";
+import { randomBytes, randomInt, randomUUID } from "node:crypto";
+import { getAddress } from "viem";
 import type { Hex } from "../../specs/report.ts";
 import { DATA_DIR, HARNESS_DIR } from "./config.ts";
 
@@ -81,6 +82,18 @@ export interface HarnessOutput {
   error?: string;
 }
 
+export interface Disguise {
+  trader: Hex;
+  router: Hex;
+  nonce: number;
+}
+
+/** A random-looking trader EOA (with a plausible nonce) and router address for one probe. */
+export function newDisguise(): Disguise {
+  const rnd = () => `0x${randomBytes(20).toString("hex")}` as Hex;
+  return { trader: getAddress(rnd()), router: getAddress(rnd()), nonce: 5 + randomInt(400) };
+}
+
 export interface HarnessInput {
   mode: "local" | "fork";
   /** Local mode: which bait to deploy (LocalBaits.sol). */
@@ -94,6 +107,8 @@ export interface HarnessInput {
   tipWei?: bigint;
   zeroForOne?: boolean;
   timeoutMs?: number;
+  /** Fresh per-probe identities so a hook can't recognise the probe by address. */
+  disguise?: Disguise;
   /** Runs inside the harness queue before forge; may return a local RPC URL to fork instead (warm anvil). */
   prepare?: () => Promise<string | null>;
 }
@@ -150,6 +165,10 @@ async function runOnce(
   if (input.tipWei !== undefined) env.SPAR_TIP_WEI = input.tipWei.toString();
   if (input.zeroForOne !== undefined) env.SPAR_ZERO_FOR_ONE = String(input.zeroForOne);
   if (input.amountIn !== undefined) env.SPAR_AMOUNT_IN = input.amountIn.toString();
+  const d = input.disguise ?? newDisguise();
+  env.SPAR_TRADER = d.trader;
+  env.SPAR_ROUTER = d.router;
+  env.SPAR_TRADER_NONCE = String(d.nonce);
   const args = ["test", "--root", HARNESS_DIR, "--match-contract", "SparProbe", "--match-test", "test_probe"];
   if (input.mode === "local") {
     env.SPAR_LOCAL_HOOK = input.localHook ?? "QuoteLiarHook";

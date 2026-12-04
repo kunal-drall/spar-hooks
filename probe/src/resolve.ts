@@ -400,8 +400,9 @@ export async function pickTrade(
   const sp = Number(pool.sqrtPriceX96) / 2 ** 96;
   const price = sp * sp;
   let fallback: { zeroForOne: boolean; amountIn: bigint; quoted: bigint | null } | null = null;
+  let quotedAny: { zeroForOne: boolean; amountIn: bigint; quoted: bigint | null } | null = null;
   for (const z of dirs) {
-    let amt = chooseAmountIn({
+    const amt = chooseAmountIn({
       zeroForOne: z,
       sqrtPriceX96: pool.sqrtPriceX96,
       liquidity: pool.liquidity,
@@ -409,16 +410,18 @@ export async function pickTrade(
       decimalsIn: z ? meta.decimals0 : meta.decimals1,
     });
     fallback ??= { zeroForOne: z, amountIn: amt, quoted: null };
-    for (let i = 0; i < 4 && amt >= 1000n; i++) {
-      const q = await quoteOnChain(chain, pool.key, z, amt, blockNumber);
-      if (q !== null && q > 0n) {
-        const ideal = z ? Number(amt) * price : Number(amt) / price;
-        // Accept when the output is at least half of the mid-price value (no runaway price impact) or price unknown.
-        if (!(ideal > 0) || Number(q) >= ideal * 0.5) return { zeroForOne: z, amountIn: amt, quoted: q };
-      }
-      amt /= 100n;
+    // Custom-curve hooks show no StateView liquidity, so the first guess can be far off: search down and up.
+    for (const a of [amt, amt / 100n, amt * 100n, amt / 10_000n, amt * 10_000n]) {
+      if (a < 1000n) continue;
+      const q = await quoteOnChain(chain, pool.key, z, a, blockNumber);
+      if (q === null || q === 0n) continue;
+      if (!quotedAny) quotedAny = { zeroForOne: z, amountIn: a, quoted: q };
+      const ideal = z ? Number(a) * price : Number(a) / price;
+      // Accept when the output is at least half of the mid-price value (no runaway price impact) or price unknown.
+      if (!(ideal > 0) || Number(q) >= ideal * 0.5) return { zeroForOne: z, amountIn: a, quoted: q };
     }
   }
+  if (quotedAny) return quotedAny;
   return fallback!;
 }
 

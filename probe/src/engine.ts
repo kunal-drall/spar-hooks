@@ -5,7 +5,7 @@ import { ENGINE_VERSION, getChain, type ChainConfig } from "./config.ts";
 import { decodeDecimals, decodeSymbol } from "./errors.ts";
 import { flagNames, hookFlags } from "./flags.ts";
 import { grade, pct, toRun } from "./grade.ts";
-import { redact, runHarness, type HarnessOutput, type HarnessRun } from "./harness.ts";
+import { newDisguise, redact, runHarness, type HarnessOutput, type HarnessRun } from "./harness.ts";
 import { pickTrade, resolvePool, rpcClient } from "./resolve.ts";
 import { localRegistry, postSigned, signReport } from "./sign.ts";
 import { checkVerified, codeFacts } from "./static.ts";
@@ -144,6 +144,7 @@ export async function probe(req: ProbeRequest, emit: (e: ProbeEvent) => void = (
       if (req.zeroForOne === undefined) zeroForOne = pick.zeroForOne;
       amountIn = pick.amountIn;
     }
+    const disguise = newDisguise();
     step("fork", "running", `Forking ${chain.name} at block ${forkBlock}`);
     try {
       h = await runHarness({
@@ -157,7 +158,8 @@ export async function probe(req: ProbeRequest, emit: (e: ProbeEvent) => void = (
         amountIn,
         tipWei: chain.tipWei,
         zeroForOne,
-        prepare: () => warmFork(chain, forkBlock, pool.key, zeroForOne, amountIn!, (m) => step("fork", "running", m)),
+        disguise,
+        prepare: () => warmFork(chain, forkBlock, pool.key, zeroForOne, amountIn!, (m) => step("fork", "running", m), disguise),
       }, undefined, onRun);
     } catch (e: any) {
       step("fork", "error", redact(String(e?.message ?? e)).split("\n")[0]);
