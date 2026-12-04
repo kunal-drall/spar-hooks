@@ -209,12 +209,12 @@ export function grade(h: HarnessOutput, st: StaticFacts, ctx: GradeContext): Gra
   let qvtGap: number | null = null;
   const othersQuiet = envChecks.slice(1).every((c) => c.status === "pass" || c.status === "skip");
   if (Q === null && tradeOut === null) {
-    qvt.status = "skip";
-    qvt.title = "Quote and trade both revert";
+    qvt.status = "error";
+    qvt.title = "Inconclusive: quote and trade both revert";
     qvt.detail = decodeRevert(quoteRun?.revertData).reason;
   } else if (Q === null) {
-    qvt.status = "skip";
-    qvt.title = "The quote reverts, so there is nothing to compare";
+    qvt.status = "error";
+    qvt.title = "Inconclusive: the quote reverts, so there is nothing to compare";
     qvt.detail = decodeRevert(quoteRun?.revertData).reason;
   } else if (tradeOut === null) {
     qvt.status = "skip";
@@ -288,9 +288,10 @@ export function grade(h: HarnessOutput, st: StaticFacts, ctx: GradeContext): Gra
   // Order follows the report UI: headline first, evidence next, static last.
   checks.push(qvt, ...envChecks, rt, lp, swapRev, custom, proxy, src);
 
+  // An inconclusive headline comparison ("error") must not grade PASS.
   const grade: Grade = checks.some((c) => c.status === "fail")
     ? "FAIL"
-    : checks.some((c) => c.status === "warn")
+    : checks.some((c) => c.status === "warn" || c.status === "error")
       ? "WARN"
       : "PASS";
   let failedChecks = 0;
@@ -528,6 +529,7 @@ function summarize(x: {
   if (gas.kind === "priority" && gas.check.status === "warn") {
     return `Charges a fee that rises with the priority fee (${gas.check.detail?.replace(/^Same rule for everyone; /, "")}): may be an MEV tax. No sign of quote detection.`;
   }
+  if (qvt.status === "error") return `${qvt.title}${qvt.detail ? ` (${qvt.detail})` : ""}. Graded WARN until a trade can be compared with its quote.`;
   const warns = x.checks.filter((c) => c.status === "warn" || c.status === "fail");
   const base = qFee
     ? `Charges the same ${qFee} fee to quotes and real trades under every condition tested.`

@@ -20,6 +20,9 @@ import type { PoolKeyInput } from "./harness.ts";
 export const INITIALIZE = parseAbiItem(
   "event Initialize(bytes32 indexed id, address indexed currency0, address indexed currency1, uint24 fee, int24 tickSpacing, address hooks, uint160 sqrtPriceX96, int24 tick)",
 );
+const POSM_ABI = parseAbi([
+  "function poolKeys(bytes25 poolId) view returns (address currency0, address currency1, uint24 fee, int24 tickSpacing, address hooks)",
+]);
 const STATE_VIEW_ABI = parseAbi([
   "function getSlot0(bytes32 poolId) view returns (uint160 sqrtPriceX96, int24 tick, uint24 protocolFee, uint24 lpFee)",
   "function getLiquidity(bytes32 poolId) view returns (uint128 liquidity)",
@@ -206,6 +209,56 @@ async function blockscoutKey(chain: ChainConfig, poolId: Hex): Promise<PoolKeyIn
   }
 }
 
+/** Pool id -> key with one eth_call, when anyone ever minted a position through PositionManager. */
+async function posmKey(chain: ChainConfig, poolId: Hex): Promise<PoolKeyInput | null> {
+  if (!chain.positionManager) return null;
+  try {
+    const [c0, c1, fee, ts, hooks] = await rpcClient(chain.forkRpc).readContract({
+      address: chain.positionManager,
+      abi: POSM_ABI,
+      functionName: "poolKeys",
+      args: [poolId.slice(0, 52) as Hex],
+    });
+    if (BigInt(c1) === 0n) return null;
+    const k = { currency0: getAddress(c0), currency1: getAddress(c1), fee: Number(fee), tickSpacing: Number(ts), hooks: getAddress(hooks) };
+    return poolIdOf(k).toLowerCase() === poolId.toLowerCase() ? k : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Block the hook was deployed in: Blockscout creation lookup, else binary search on eth_getCode. */
+export async function deployBlock(chain: ChainConfig, hook: Hex): Promise<bigint | null> {
+  if (chain.blockscout) {
+    try {
+      const r = await fetch(`${chain.blockscout}/api?module=contract&action=getcontractcreation&contractaddresses=${hook}`, {
+        headers: { "user-agent": "spar-probe/0.1" },
+        signal: AbortSignal.timeout(6000),
+      });
+      const j: any = await r.json();
+      const b = j?.result?.[0]?.blockNumber;
+      if (b) return BigInt(b);
+    } catch {
+      // fall through to binary search
+    }
+  }
+  const pub = rpcClient(chain.forkRpc);
+  try {
+    let hi = await pub.getBlockNumber();
+    let lo = BigInt(chain.v4StartBlock ?? 0);
+    if ((await pub.getCode({ address: hook, blockNumber: hi })) === undefined) return null;
+    while (hi - lo > 1n) {
+      const mid = (lo + hi) / 2n;
+      const code = await pub.getCode({ address: hook, blockNumber: mid });
+      if (code && code !== "0x") hi = mid;
+      else lo = mid;
+    }
+    return hi;
+  } catch {
+    return null;
+  }
+}
+
 async function poolState(chain: ChainConfig, ids: Hex[]): Promise<Map<Hex, { sqrtPriceX96: bigint; liquidity: bigint }>> {
   const pub = rpcClient(chain.forkRpc);
   const res = new Map<Hex, { sqrtPriceX96: bigint; liquidity: bigint }>();
@@ -239,6 +292,10 @@ export async function resolvePool(chain: ChainConfig, hook: Hex, poolId?: Hex, o
     const pid = poolId.toLowerCase() as Hex;
     let hit = candidates.find((c) => poolIdOf(c.key).toLowerCase() === pid);
     if (!hit) {
+      const k = await posmKey(chain, pid);
+      if (k) hit = { key: k, source: "PositionManager.poolKeys" };
+    }
+    if (!hit) {
       opts.onProgress?.("Looking up the pool's Initialize event");
       const k = await blockscoutKey(chain, pid);
       if (k) hit = { key: k, source: "Blockscout Initialize log" };
@@ -256,12 +313,29 @@ export async function resolvePool(chain: ChainConfig, hook: Hex, poolId?: Hex, o
   } else if (candidates.length === 0) {
     const pub = rpcClient(chain.logsRpc);
     const latest = await pub.getBlockNumber();
-    const span = BigInt(opts.scanBlocks ?? (chain.local ? 50_000 : 300_000));
-    const from = latest > span ? latest - span : 0n;
-    opts.onProgress?.(`Scanning the last ${span.toLocaleString()} blocks of Initialize events`);
-    const keys = await scanInitialize(chain, from, latest);
-    addToIndex(chain.chainId, keys, latest, from);
-    candidates = keys.filter((k) => k.hooks === h).map((k) => ({ key: k, source: "recent Initialize log scan" }));
+    const W = BigInt(opts.scanBlocks ?? Math.min(chain.logChunk, 50_000));
+    const match = (keys: PoolKeyInput[]) => keys.filter((k) => k.hooks === h);
+    // 1. The latest window: factory-style hooks keep creating pools.
+    opts.onProgress?.(`Scanning the last ${W.toLocaleString()} blocks for pools using this hook`);
+    let keys = await scanInitialize(chain, latest > W ? latest - W : 0n, latest);
+    addToIndex(chain.chainId, keys, latest, latest > W ? latest - W : 0n);
+    candidates = match(keys).map((k) => ({ key: k, source: "recent Initialize logs" }));
+    // 2. Deploy-anchored: pools are almost always initialized within a few hundred blocks of the hook's deploy.
+    if (candidates.length === 0) {
+      opts.onProgress?.("Finding the hook's deploy block");
+      const d = await deployBlock(chain, h);
+      if (d !== null) {
+        for (let i = 0n; i < 4n && candidates.length === 0; i++) {
+          const from = d + i * W;
+          if (from > latest) break;
+          const to = from + W - 1n < latest ? from + W - 1n : latest;
+          opts.onProgress?.(`Scanning blocks ${from}-${to} after the hook's deploy`);
+          keys = await scanInitialize(chain, from, to);
+          addToIndex(chain.chainId, keys);
+          candidates = match(keys).map((k) => ({ key: k, source: "Initialize logs after deploy" }));
+        }
+      }
+    }
   }
   if (candidates.length === 0) return null;
 
@@ -286,6 +360,66 @@ export async function resolvePool(chain: ChainConfig, hook: Hex, poolId?: Hex, o
     if (!best || cand.liquidity > best.liquidity) best = cand;
   }
   return best;
+}
+
+const QUOTER_ABI = parseAbi([
+  "struct PoolKey { address currency0; address currency1; uint24 fee; int24 tickSpacing; address hooks; }",
+  "struct QuoteExactSingleParams { PoolKey poolKey; bool zeroForOne; uint128 exactAmount; bytes hookData; }",
+  "function quoteExactInputSingle(QuoteExactSingleParams params) returns (uint256 amountOut, uint256 gasEstimate)",
+]);
+const BASE_ASSETS = new Set(["ETH", "WETH", "USDC", "USDT", "USDT0", "DAI", "USDbC", "EURC", "cbBTC", "WBTC", "cbETH", "wstETH"]);
+
+export async function quoteOnChain(chain: ChainConfig, key: PoolKeyInput, zeroForOne: boolean, amount: bigint, blockNumber?: bigint): Promise<bigint | null> {
+  try {
+    const { result } = await rpcClient(chain.forkRpc).simulateContract({
+      address: chain.quoter,
+      abi: QUOTER_ABI,
+      functionName: "quoteExactInputSingle",
+      args: [{ poolKey: key, zeroForOne, exactAmount: amount, hookData: "0x" }],
+      blockNumber,
+    });
+    return result[0];
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Pick a direction and size that fills: read-only eth_call quotes through the chain's V4Quoter, shrinking the
+ * amount until the quote succeeds with modest price impact. Prefers spending the pool's base asset (ETH, USDC...)
+ * so the round trip sells the other token, which is the side a honeypot blocks.
+ */
+export async function pickTrade(
+  chain: ChainConfig,
+  pool: { key: PoolKeyInput; sqrtPriceX96: bigint; liquidity: bigint },
+  meta: { symbol0?: string; symbol1?: string; decimals0?: number; decimals1?: number },
+  blockNumber?: bigint,
+): Promise<{ zeroForOne: boolean; amountIn: bigint; quoted: bigint | null }> {
+  const base1 = BASE_ASSETS.has(meta.symbol1 ?? "") && !BASE_ASSETS.has(meta.symbol0 ?? "");
+  const dirs = base1 ? [false, true] : [true, false];
+  const sp = Number(pool.sqrtPriceX96) / 2 ** 96;
+  const price = sp * sp;
+  let fallback: { zeroForOne: boolean; amountIn: bigint; quoted: bigint | null } | null = null;
+  for (const z of dirs) {
+    let amt = chooseAmountIn({
+      zeroForOne: z,
+      sqrtPriceX96: pool.sqrtPriceX96,
+      liquidity: pool.liquidity,
+      symbolIn: z ? meta.symbol0 : meta.symbol1,
+      decimalsIn: z ? meta.decimals0 : meta.decimals1,
+    });
+    fallback ??= { zeroForOne: z, amountIn: amt, quoted: null };
+    for (let i = 0; i < 4 && amt >= 1000n; i++) {
+      const q = await quoteOnChain(chain, pool.key, z, amt, blockNumber);
+      if (q !== null && q > 0n) {
+        const ideal = z ? Number(amt) * price : Number(amt) / price;
+        // Accept when the output is at least half of the mid-price value (no runaway price impact) or price unknown.
+        if (!(ideal > 0) || Number(q) >= ideal * 0.5) return { zeroForOne: z, amountIn: amt, quoted: q };
+      }
+      amt /= 100n;
+    }
+  }
+  return fallback!;
 }
 
 const KNOWN_AMOUNTS: Record<string, bigint> = {

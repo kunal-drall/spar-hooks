@@ -30,6 +30,9 @@ export interface ChainConfig {
   poolManager: Hex;
   quoter: Hex;
   stateView: Hex;
+  positionManager?: Hex;
+  /** First block with a v4 PoolManager on this chain (lower bound for deploy-block searches). */
+  v4StartBlock?: number;
   forkRpc: string;
   logsRpc: string;
   /** A normal priority fee for a real swap on this chain, in wei. */
@@ -147,6 +150,8 @@ function load(): Map<number, ChainConfig> {
         if (v.poolManager) c.poolManager = getAddress(v.poolManager);
         if (v.v4Quoter) c.quoter = getAddress(v.v4Quoter);
         if (v.stateView) c.stateView = getAddress(v.stateView);
+        if (v.positionManager) c.positionManager = getAddress(v.positionManager);
+        if (v.v4StartBlock) c.v4StartBlock = Number(v.v4StartBlock);
         if (v.rpc?.fork) c.forkRpc = v.rpc.fork;
         if (v.rpc?.logs) c.logsRpc = v.rpc.logs;
       }

@@ -6,7 +6,7 @@ import { decodeDecimals, decodeSymbol } from "./errors.ts";
 import { flagNames, hookFlags } from "./flags.ts";
 import { grade, pct } from "./grade.ts";
 import { redact, runHarness, type HarnessOutput } from "./harness.ts";
-import { chooseAmountIn, resolvePool, rpcClient } from "./resolve.ts";
+import { pickTrade, resolvePool, rpcClient } from "./resolve.ts";
 import { localRegistry, postSigned, signReport } from "./sign.ts";
 import { checkVerified, codeFacts } from "./static.ts";
 import { saveReport } from "./store.ts";
@@ -55,6 +55,19 @@ export function initialSteps(): ProbeStep[] {
 }
 
 const ERC20 = parseAbi(["function symbol() view returns (string)", "function decimals() view returns (uint8)"]);
+async function tokenMeta(chain: ChainConfig, c0: Hex, c1: Hex) {
+  const pub = rpcClient(chain.forkRpc);
+  const one = async (t: Hex): Promise<[string | undefined, number | undefined]> =>
+    BigInt(t) === 0n
+      ? ["ETH", 18]
+      : Promise.all([
+          pub.readContract({ address: t, abi: ERC20, functionName: "symbol" }).catch(() => undefined),
+          pub.readContract({ address: t, abi: ERC20, functionName: "decimals" }).catch(() => undefined),
+        ]);
+  const [[symbol0, decimals0], [symbol1, decimals1]] = await Promise.all([one(c0), one(c1)]);
+  return { symbol0, symbol1, decimals0, decimals1 };
+}
+
 const short = (a: string) => `${a.slice(0, 6)}…${a.slice(-4)}`;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -95,18 +108,15 @@ export async function probe(req: ProbeRequest, emit: (e: ProbeEvent) => void = (
     const pub = rpcClient(chain.forkRpc);
     const latest = await pub.getBlockNumber();
     const forkBlock = chain.local ? latest : latest - 2n;
-    const zeroForOne = req.zeroForOne ?? true;
-    const tokenIn = zeroForOne ? pool.key.currency0 : pool.key.currency1;
-    let symbolIn: string | undefined = "ETH";
-    let decimalsIn: number | undefined = 18;
-    if (BigInt(tokenIn) !== 0n) {
-      [symbolIn, decimalsIn] = await Promise.all([
-        pub.readContract({ address: tokenIn, abi: ERC20, functionName: "symbol" }).catch(() => undefined),
-        pub.readContract({ address: tokenIn, abi: ERC20, functionName: "decimals" }).catch(() => undefined),
-      ]);
+    const meta = await tokenMeta(chain, pool.key.currency0, pool.key.currency1);
+    let zeroForOne = req.zeroForOne ?? true;
+    let amountIn = req.amountIn;
+    if (amountIn === undefined) {
+      step("resolve", "done", `Pool ${short(pool.poolId)} ${meta.symbol0 ?? "?"}/${meta.symbol1 ?? "?"}; sizing the probe trade`);
+      const pick = await pickTrade(chain, pool, meta, forkBlock);
+      if (req.zeroForOne === undefined) zeroForOne = pick.zeroForOne;
+      amountIn = pick.amountIn;
     }
-    const amountIn =
-      req.amountIn ?? chooseAmountIn({ zeroForOne, sqrtPriceX96: pool.sqrtPriceX96, liquidity: pool.liquidity, symbolIn, decimalsIn });
     step("fork", "running", `Forking ${chain.name} at block ${forkBlock}`);
     try {
       h = await runHarness({

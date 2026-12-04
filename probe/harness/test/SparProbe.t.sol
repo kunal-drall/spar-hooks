@@ -320,9 +320,27 @@ contract SparProbe is Test, LocalBaits {
 
     // ------------------------------------------------------------------ helpers
 
+    /// Funds `to` with exactly `amt`. Tries forge-std `deal` (balance slot write); for tokens whose balance slot
+    /// can't be found, transfers from the PoolManager, which holds every token traded in v4 pools.
     function _fund(Currency c, address to, uint256 amt) internal {
-        if (c.isAddressZero()) vm.deal(to, amt);
-        else deal(Currency.unwrap(c), to, amt);
+        if (c.isAddressZero()) {
+            vm.deal(to, amt);
+            return;
+        }
+        address t = Currency.unwrap(c);
+        try this.dealExternal(t, to, amt) {}
+        catch {
+            uint256 have = _balanceOf(c, to);
+            if (have >= amt) return;
+            vm.prank(address(manager));
+            (bool ok,) = t.call(abi.encodeWithSelector(0xa9059cbb, to, amt - have));
+            ok;
+        }
+    }
+
+    function dealExternal(address token, address to, uint256 amt) external {
+        require(msg.sender == address(this), "self only");
+        deal(token, to, amt);
     }
 
     function _balanceOf(Currency c, address who) internal view returns (uint256) {
