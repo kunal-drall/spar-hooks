@@ -79,7 +79,7 @@ poolId to PoolKey without logs (works when anyone ever minted a position through
 cast call 0x7C5f5A4bBd8fD63184577525326123B519429bDc "poolKeys(bytes25)(address,address,uint24,int24,address)" 0x<first 50 hex chars of poolId> -r https://base-rpc.publicnode.com
 ```
 
-A runnable reference implementation of steps 1-5 (Python, stdlib only) was used to build `research/targets.json`; the engine stream can port the logic. The core is about 60 lines: binary search, windowed `eth_getLogs`, word-2 filter, batched StateView calls.
+For the engine: `probe/src/resolve.ts` already has a chunked `scanInitialize`, a Blockscout poolId lookup and a recent-block scan filtered by hook. The missing piece is **the deploy-block anchor**: get the creation block (Blockscout `getcontractcreation`, otherwise an `eth_getCode` binary search from `v4StartBlock`), then scan forward from it, plus the recent window. The research scripts that built `targets.json` do exactly this in about 60 lines of stdlib Python (binary search, windowed `eth_getLogs`, word-2 filter, batched StateView calls). They are not committed; ask if you want them under `research/tools/`.
 
 ## Options compared
 
