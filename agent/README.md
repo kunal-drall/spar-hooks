@@ -63,7 +63,7 @@ npm run trader -- --llm        # Claude (claude-opus-5-5) decides; needs ANTHROP
 DEMO_PAUSE_MS=1200 npm run trader   # pauses between sections for recording
 ```
 
-It uses the engine on `:8787` when it is up, else a mock engine on `:8788` (started in-process if needed) that serves the fixtures and posts verdicts to the local registry like the real engine. Two unlocked anvil accounts play the naive agent (#1) and the Spar agent (#2).
+It uses the engine on `:8787` when it is up, else a mock engine on `:8788` (started in-process if needed) that serves the fixtures and posts verdicts to the local registry like the real engine. Two unlocked anvil accounts play the naive agent (#3) and the Spar agent (#2); #0 is the demo deployer (the honeypot and LP trap let it through) and #1 the attester.
 
 Without the team fork, use the agent devnet:
 

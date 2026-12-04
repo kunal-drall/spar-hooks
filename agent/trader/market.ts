@@ -72,7 +72,8 @@ export async function openMarket(opts: { rpcUrl?: string; chainId?: number } = {
     publicClient.readContract({ address: dep.token, abi: erc20Abi, functionName: "decimals" }).catch(() => 18),
   ]);
   const accounts = await walletClient.getAddresses();
-  const naive = (process.env.NAIVE_ADDRESS as Hex | undefined) ?? accounts[1];
+  // Not #0 (the demo deployer: the honeypot and LP trap let it through) and not #1 (the demo attester).
+  const naive = (process.env.NAIVE_ADDRESS as Hex | undefined) ?? accounts[3];
   const spar = (process.env.SPAR_ADDRESS as Hex | undefined) ?? accounts[2];
   if (!naive || !spar) throw new Error("need two unlocked accounts on the local node (anvil provides them)");
   const testClient = createTestClient({ chain, mode: "anvil", transport: http(rpcUrl) });
