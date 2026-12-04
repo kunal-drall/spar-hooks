@@ -29,7 +29,6 @@ contract BaitTest is Test, Deployers {
         deployFreshManagerAndRouters();
         deployMintAndApprove2Currencies();
         quoter = new V4Quoter(manager);
-        vm.txGasPrice(1 gwei); // real trades pay gas; quotes set 0 explicitly where it matters
     }
 
     function _hook(string memory artifact, bytes memory args, uint160 flags, uint16 prefix)
@@ -51,6 +50,7 @@ contract BaitTest is Test, Deployers {
     }
 
     function _trade(PoolKey memory k, bool zeroForOne, uint256 gas) internal returns (uint256 out) {
+        if (tx.gasprice == 0) vm.txGasPrice(1 gwei); // real trades pay gas
         Currency outC = zeroForOne ? k.currency1 : k.currency0;
         uint256 before = outC.balanceOfSelf();
         swapRouter.swap{gas: gas}(
