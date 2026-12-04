@@ -200,7 +200,7 @@ export async function listReports(
   if (q.chainId) p.set("chainId", String(q.chainId));
   p.set("limit", String(q.limit ?? 100));
   const res = await getJSON<{ items: ReportSummary[] }>(`/v1/reports?${p}`);
-  return res.items ?? [];
+  return [...(res.items ?? [])].sort((a, b) => Date.parse(b.probedAt) - Date.parse(a.probedAt));
 }
 
 /** Aggregates from the real-world run. Live only: demo mode never invents numbers. */

@@ -282,6 +282,8 @@ export function CriteriaList({ report }: { report: Report }) {
 
 // ---------- On-chain verdict ----------
 
+const isZeroHex = (h?: string) => !h || /^0x0*$/i.test(h);
+
 function unixToIso(v: number | string | undefined): string | null {
   if (v === undefined || v === null || v === "") return null;
   const n = Number(v);
@@ -371,13 +373,13 @@ export function OnchainStatus({ mode, report }: { mode: Mode; report: Report }) 
             <dd>{fmtDate(probed)}</dd>
           </div>
         )}
-        {v.attester && (
+        {!isZeroHex(v.attester) && (
           <div>
             <dt>Attester</dt>
             <dd className="mono hex">{v.attester}</dd>
           </div>
         )}
-        {v.reportHash && (
+        {!isZeroHex(v.reportHash) && (
           <div>
             <dt>Report hash</dt>
             <dd className="mono hex">{v.reportHash}</dd>
