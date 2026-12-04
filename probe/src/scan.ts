@@ -92,10 +92,13 @@ export async function scan(opts: { chain: string; from: string; limit?: number; 
     if (prev[key]?.grade) continue;
     const t0 = Date.now();
     try {
+      let timer: NodeJS.Timeout | undefined;
       const r = await Promise.race([
         probe({ chainId: chain.chainId, hook: t.hook, poolId: t.poolId, rpc: opts.rpc, post: false }),
-        new Promise<never>((_, rej) => setTimeout(() => rej(new Error("probe timed out after 300s")), 300_000)),
-      ]);
+        new Promise<never>((_, rej) => {
+          timer = setTimeout(() => rej(new Error("probe timed out after 300s")), 300_000);
+        }),
+      ]).finally(() => clearTimeout(timer));
       prev[key] = {
         hook: t.hook,
         grade: r.grade,
