@@ -1,12 +1,15 @@
 import { useId, useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
-import { DEMO_HOOKS } from "../demo";
+import { useEngine } from "../engine";
 import { CHECK_CHAINS, isAddress, isPoolId } from "../format";
+import { sampleHooks } from "../samples";
 
 /** The check box: chain, hook address, optional pool id. Starts a probe on the report page. */
 export function CheckForm({ id }: { id?: string }) {
   const nav = useNavigate();
   const uid = useId();
+  const { state } = useEngine();
+  const samples = sampleHooks(state?.mode);
   const [chainId, setChainId] = useState(31337);
   const [hook, setHook] = useState("");
   const [pool, setPool] = useState("");
@@ -91,7 +94,7 @@ export function CheckForm({ id }: { id?: string }) {
           Sample hooks on the local demo chain:
         </span>
         <ul aria-labelledby={`${uid}-samples`}>
-          {DEMO_HOOKS.map((d) => (
+          {samples.map((d) => (
             <li key={d.key}>
               <button
                 type="button"
@@ -104,7 +107,7 @@ export function CheckForm({ id }: { id?: string }) {
                 }}
               >
                 <span className="sample-name">{d.label}</span>
-                <span className="sample-blurb">{d.blurb}</span>
+                {d.blurb && <span className="sample-blurb">{d.blurb}</span>}
               </button>
             </li>
           ))}

@@ -5,10 +5,13 @@ import { CheckForm } from "../components/CheckForm";
 import { CrashTest } from "../components/CrashTest";
 import { LIAR_REPORT } from "../demo";
 import { useEngine } from "../engine";
+import { liarSample } from "../samples";
 import { chainInfo, fmtAmount, fmtDate, fmtInt, inToken, outToken, quoteAndTrade, shortHex } from "../format";
 
 function HeroCrash() {
   const r = LIAR_REPORT;
+  const { state } = useEngine();
+  const target = liarSample(state?.mode);
   const { quote, trade } = quoteAndTrade(r);
   const out = outToken(r, quote);
   const inn = inToken(r, quote);
@@ -32,7 +35,7 @@ function HeroCrash() {
       <p className="hero-crash-note">
         Sample result: our bait hook <code>{shortHex(r.hook)}</code> on a local fork. The quote prices a
         0.30% fee; the real trade pays 18%. Same numbers as the repo's differential test.{" "}
-        <Link to={`/hook/${r.chainId}/${r.hook}?run=1`}>Watch the full probe</Link>
+        <Link to={`/hook/${target.chainId}/${target.hook}?run=1`}>Watch the full probe</Link>
       </p>
     </div>
   );
