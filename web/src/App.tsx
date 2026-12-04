@@ -39,6 +39,8 @@ export default function App() {
           <Routes>
             <Route path="/" element={<Landing />} />
             <Route path="/hook/:chainId/:address" element={<Report />} />
+            {/* The agent's MCP server links to /report/:chainId/:hook. */}
+            <Route path="/report/:chainId/:address" element={<Report />} />
             <Route path="/reports" element={<Reports />} />
             <Route path="/developers" element={<Developers />} />
             <Route path="/agents" element={<Agents />} />
