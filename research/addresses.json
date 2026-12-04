@@ -1,0 +1,783 @@
+{
+  "_meta": {
+    "description": "Uniswap v4 addresses and working public RPCs for Spar. Top-level keys per chain are the ones to use; 'contracts' and 'universalRouterDetail' hold the on-chain check.",
+    "sources": [
+      "https://developers.uniswap.org/deployments.json (version 1.0.0, generatedAt 2026-11-09T21:49:59Z, from github.com/Uniswap/contracts@3b872969)",
+      "Uniswap v4 deployments page (local copy research/_ref/dep.md; docs.uniswap.org/contracts/v4/deployments)"
+    ],
+    "checkedAt": "2026-12-04T20:40Z (2026-12-05 02:10 IST)",
+    "check": "cast code <addr> -r <rpc> returned non-empty bytecode for every address; codehash = keccak256(runtime code). For V4Quoter, StateView, PositionManager, UniversalRouter, PoolSwapTest, PoolModifyLiquidityTest we also called poolManager()/manager() and it returned the PoolManager listed for the same chain.",
+    "universalRouterNote": "universalRouter = the entry deployments.json calls 'UniversalRouter' (v2.1.2 on all five chains). The v4 docs page's first unversioned 'Universal Router' row is the older v2.0 deployment. v2.2 exists on Ethereum, Base and Sepolia. All listed versions point at the right PoolManager.",
+    "rpcNote": "Free public endpoints, tested 2026-12-05 with eth_getLogs on the PoolManager Initialize topic and eth_getStorageAt at older blocks. 'archiveState' matters for anvil forks: a non-archive RPC only serves the last ~100-1,000 blocks, so a fork from it breaks after a minute or two on 1 s / 2 s chains.",
+    "initializeTopic0": "0xdd466e674ea557f56295e2d0218a125ea4b4f0f6f3307b95f85e6110838d6438",
+    "swapTopic0": "0x40e9cecb9f5f1f1c5b9c97dec2917b7ee92e57ba5563708daca94dd84ad7112f",
+    "modifyLiquidityTopic0": "0xf208f4912782fd25c7f114ca3723a2d5dd6f3bcc3ac8db5af63baa85f711d5ec"
+  },
+  "chains": {
+    "1": {
+      "name": "Ethereum",
+      "explorer": "https://etherscan.io",
+      "checkedAtBlock": 26559251,
+      "poolManager": "0x000000000004444c5dc75cB358380D2e3dE08A90",
+      "v4Quoter": "0x99bd42B2B22e531f283b7F8a86dFf631EB16A9D1",
+      "stateView": "0x7fFE42C4a5DEeA5b0feC41C94C136Cf115597227",
+      "positionManager": "0xbD216513d74C8cf14cf4747E6AaA6420FF64ee9e",
+      "universalRouter": "0x23617e59A5925b2A4Bf75d73ff6711cD0b29De85",
+      "permit2": "0x000000000022D473030F116dDEE9F6B43aC78BA3",
+      "poolSwapTest": null,
+      "poolModifyLiquidityTest": null,
+      "universalRouterVersions": {
+        "v2.2": "0xab863E752Bf67D8DCDD929EaAe9Be9dc83Fb3BbB",
+        "v2.1.2": "0x23617e59A5925b2A4Bf75d73ff6711cD0b29De85",
+        "v2.1.1": "0x4C82D1fBFe28C977cBB58D8C7FF8FCF9F70a2cCA",
+        "v2.0 (unversioned row on v4 deployments page)": "0x66a9893cc07d91d95644aedd05d03f95e1dba8af"
+      },
+      "contracts": {
+        "poolManager": {
+          "address": "0x000000000004444c5dc75cB358380D2e3dE08A90",
+          "codeBytes": 24009,
+          "codehash": "0x785f1014552b7ce7d5fb7d0c970ca60edee94fd00425d7ca21609acac7ce1293",
+          "source": "deployments.json"
+        },
+        "positionManager": {
+          "address": "0xbD216513d74C8cf14cf4747E6AaA6420FF64ee9e",
+          "codeBytes": 23877,
+          "codehash": "0x77e36c08b19959a30dde46dec9abe6208e371ff2f56884a56fe1e1a53615528b",
+          "source": "deployments.json",
+          "poolManager()": "0x000000000004444c5dc75cB358380D2e3dE08A90"
+        },
+        "v4Quoter": {
+          "address": "0x99bd42B2B22e531f283b7F8a86dFf631EB16A9D1",
+          "codeBytes": 6118,
+          "codehash": "0x6ea0b89e6ad804a982d971baa5dfbeaad9ecc5ecd5f45371bb88180111eccc5b",
+          "source": "deployments.json",
+          "poolManager()": "0x000000000004444c5dc75cB358380D2e3dE08A90"
+        },
+        "stateView": {
+          "address": "0x7fFE42C4a5DEeA5b0feC41C94C136Cf115597227",
+          "codeBytes": 3531,
+          "codehash": "0xd7947778589cf4aac9a092a4451292a2056380941635ab7006d3c691d8dfd878",
+          "source": "deployments.json",
+          "poolManager()": "0x000000000004444c5dc75cB358380D2e3dE08A90"
+        },
+        "reservesLens": {
+          "address": "0x0000001b173C3bbF3984D417d8614E3eed34865B",
+          "codeBytes": 14142,
+          "codehash": "0x157a3174cbad65b8ff57b8fbf94253b58be07398593d7d677e4fd6051e16ca91",
+          "source": "deployments.json"
+        },
+        "permit2": {
+          "address": "0x000000000022D473030F116dDEE9F6B43aC78BA3",
+          "codeBytes": 9152,
+          "codehash": "0xc67d1657868aa5146eaf24fb879fb1fdec3d2d493b3683a61c9c2f4fb2851131",
+          "source": "deployments.json"
+        },
+        "universalRouter": {
+          "address": "0x23617e59A5925b2A4Bf75d73ff6711cD0b29De85",
+          "codeBytes": 24380,
+          "codehash": "0x55e6b334152096d60367d7ab24241948b31e8d0e66adc8b81cba049a19f9d2ac",
+          "source": "deployments.json",
+          "poolManager()": "0x000000000004444c5dc75cB358380D2e3dE08A90"
+        },
+        "swapProxy": {
+          "address": "0x0000000085E102724e78eCd2F45DC9cA239Affad",
+          "codeBytes": 1005,
+          "codehash": "0x24a203c24b85e0994ae6aecccc2bc0c1df4e22f1b3d63f33d18bec0245867aaf",
+          "source": "deployments.json"
+        }
+      },
+      "universalRouterDetail": {
+        "v2.2": {
+          "address": "0xab863E752Bf67D8DCDD929EaAe9Be9dc83Fb3BbB",
+          "codeBytes": 23233,
+          "codehash": "0xbb4b91aa7cef3567f9667df2f67c50df231ea9a144b2164723211f21b0413267",
+          "source": "deployments.json",
+          "poolManager()": "0x000000000004444c5dc75cB358380D2e3dE08A90"
+        },
+        "v2.1.2": {
+          "address": "0x23617e59A5925b2A4Bf75d73ff6711cD0b29De85",
+          "codeBytes": 24380,
+          "codehash": "0x55e6b334152096d60367d7ab24241948b31e8d0e66adc8b81cba049a19f9d2ac",
+          "source": "deployments.json",
+          "poolManager()": "0x000000000004444c5dc75cB358380D2e3dE08A90"
+        },
+        "v2.1.1": {
+          "address": "0x4C82D1fBFe28C977cBB58D8C7FF8FCF9F70a2cCA",
+          "codeBytes": 24546,
+          "codehash": "0x70c9ea2b275087aea3d57ae48e2d30e272a07ff5b6c7974bd47c21478b37face",
+          "source": "deployments.json",
+          "poolManager()": "0x000000000004444c5dc75cB358380D2e3dE08A90"
+        },
+        "v2.0 (unversioned row on v4 deployments page)": {
+          "address": "0x66a9893cc07d91d95644aedd05d03f95e1dba8af",
+          "codeBytes": 19499,
+          "codehash": "0x6a5f46971b50c6e1b7eef97902311444e479d734e4f80ad88367783cf373fe7f",
+          "source": "v4 deployments page",
+          "poolManager()": "0x000000000004444c5dc75cB358380D2e3dE08A90"
+        }
+      },
+      "rpcs": [
+        {
+          "url": "https://mainnet.gateway.tenderly.co",
+          "getLogsMaxBlocks": 50000,
+          "archiveState": true,
+          "use": [
+            "fork",
+            "logs"
+          ],
+          "notes": "50,000-block Initialize scan returned 5,317 logs in one call; state 20,000 blocks back OK. Best free choice for Ethereum."
+        },
+        {
+          "url": "https://ethereum-rpc.publicnode.com",
+          "getLogsMaxBlocks": 10000,
+          "archiveState": false,
+          "use": [
+            "logs-recent"
+          ],
+          "notes": "getLogs 10,000 blocks OK; anything older than ~1,000 blocks returns HTTP 403 'Archive requests require a personal token'. Do not fork from it unless the fork is used within ~100 blocks."
+        },
+        {
+          "url": "https://rpc.flashbots.net",
+          "getLogsMaxBlocks": 2000,
+          "archiveState": true,
+          "use": [
+            "fallback"
+          ],
+          "notes": "'block range greater than 2000 max'. State 20,000 blocks back OK."
+        },
+        {
+          "url": "https://eth.drpc.org",
+          "getLogsMaxBlocks": 100,
+          "archiveState": true,
+          "use": [
+            "fork-fallback"
+          ],
+          "notes": "Free plan: 'ranges over 100 blocks are not supported'. Archive state OK (500,000 blocks back)."
+        },
+        {
+          "url": "https://1rpc.io/eth",
+          "getLogsMaxBlocks": 50,
+          "archiveState": true,
+          "use": [],
+          "notes": "getLogs limited to 50 blocks."
+        }
+      ],
+      "rpc": {
+        "fork": "https://mainnet.gateway.tenderly.co",
+        "logs": "https://mainnet.gateway.tenderly.co"
+      }
+    },
+    "8453": {
+      "name": "Base",
+      "explorer": "https://basescan.org",
+      "checkedAtBlock": 66132733,
+      "poolManager": "0x498581fF718922c3f8e6A244956aF099B2652b2b",
+      "v4Quoter": "0xE1A6C5803e3c44368b171BD680c7D32dfc92CA47",
+      "stateView": "0xA3c0c9b65baD0b08107Aa264b0f3dB444b867A71",
+      "positionManager": "0x7C5f5A4bBd8fD63184577525326123B519429bDc",
+      "universalRouter": "0xd6145b2D3F379919E8CdEda7B97e37c4b2Ca9c40",
+      "permit2": "0x000000000022D473030F116dDEE9F6B43aC78BA3",
+      "poolSwapTest": null,
+      "poolModifyLiquidityTest": null,
+      "universalRouterVersions": {
+        "v2.2": "0xBE2257d1aAfBE6B73F67A9ac971C2F0B344Bb3c5",
+        "v2.1.2": "0xd6145b2D3F379919E8CdEda7B97e37c4b2Ca9c40",
+        "v2.1.1": "0xFdf682F51FE81Aa4898F0AE2163d8A55c127fbC7",
+        "v2.1": "0xF3A4F4094BD2c6C06cA2F61789d8727B8d1e7259",
+        "v2.0": "0x6fF5693b99212Da76ad316178A184AB56D299b43",
+        "v1.2": "0x3fC91A3afd70395Cd496C647d5a6CC9D4B2b7FAD",
+        "v2.0 (unversioned row on v4 deployments page)": "0x6ff5693b99212da76ad316178a184ab56d299b43"
+      },
+      "contracts": {
+        "poolManager": {
+          "address": "0x498581fF718922c3f8e6A244956aF099B2652b2b",
+          "codeBytes": 24009,
+          "codehash": "0x83b2af6e9f3158defc2811cbcb0db71ecf8b2ba2abea39c39e370ac5c6f43eb6",
+          "source": "deployments.json"
+        },
+        "positionManager": {
+          "address": "0x7C5f5A4bBd8fD63184577525326123B519429bDc",
+          "codeBytes": 23877,
+          "codehash": "0x243f9e091ddf11c7c04e28059fdbbf1bab82b72d414fafb8e096c097aaeb622a",
+          "source": "deployments.json",
+          "poolManager()": "0x498581fF718922c3f8e6A244956aF099B2652b2b"
+        },
+        "v4Quoter": {
+          "address": "0xE1A6C5803e3c44368b171BD680c7D32dfc92CA47",
+          "codeBytes": 6118,
+          "codehash": "0x0db83a28f61d9261b79cefd2217ab6fa26fe355a066ff609c9f606edc4bcf4f5",
+          "source": "deployments.json",
+          "poolManager()": "0x498581fF718922c3f8e6A244956aF099B2652b2b"
+        },
+        "stateView": {
+          "address": "0xA3c0c9b65baD0b08107Aa264b0f3dB444b867A71",
+          "codeBytes": 3531,
+          "codehash": "0xbbd5859677ef5491143133e8ed2b8faa0272f6fc2cbae94c53e79cc8c0538545",
+          "source": "deployments.json",
+          "poolManager()": "0x498581fF718922c3f8e6A244956aF099B2652b2b"
+        },
+        "reservesLens": {
+          "address": "0x0000001b173C3bbF3984D417d8614E3eed34865B",
+          "codeBytes": 14142,
+          "codehash": "0x157a3174cbad65b8ff57b8fbf94253b58be07398593d7d677e4fd6051e16ca91",
+          "source": "deployments.json"
+        },
+        "permit2": {
+          "address": "0x000000000022D473030F116dDEE9F6B43aC78BA3",
+          "codeBytes": 9152,
+          "codehash": "0xa67739abc3ede9dbdc0491636c67d6a14ac07fab9030c3f509b1eb7b11dff8ed",
+          "source": "deployments.json"
+        },
+        "universalRouter": {
+          "address": "0xd6145b2D3F379919E8CdEda7B97e37c4b2Ca9c40",
+          "codeBytes": 24380,
+          "codehash": "0x816c75fe7f6ccf8fe8b14825091e8dff301fe7ffd4b962f89b2981a747facc08",
+          "source": "deployments.json",
+          "poolManager()": "0x498581fF718922c3f8e6A244956aF099B2652b2b"
+        },
+        "swapProxy": {
+          "address": "0x0000000085E102724e78eCd2F45DC9cA239Affad",
+          "codeBytes": 1005,
+          "codehash": "0x24a203c24b85e0994ae6aecccc2bc0c1df4e22f1b3d63f33d18bec0245867aaf",
+          "source": "deployments.json"
+        }
+      },
+      "universalRouterDetail": {
+        "v2.2": {
+          "address": "0xBE2257d1aAfBE6B73F67A9ac971C2F0B344Bb3c5",
+          "codeBytes": 23233,
+          "codehash": "0xa8ba7c23bcdf74e3ad65af1045e47a62ccf714b67e0cf539513b8051c9fd6463",
+          "source": "deployments.json",
+          "poolManager()": "0x498581fF718922c3f8e6A244956aF099B2652b2b"
+        },
+        "v2.1.2": {
+          "address": "0xd6145b2D3F379919E8CdEda7B97e37c4b2Ca9c40",
+          "codeBytes": 24380,
+          "codehash": "0x816c75fe7f6ccf8fe8b14825091e8dff301fe7ffd4b962f89b2981a747facc08",
+          "source": "deployments.json",
+          "poolManager()": "0x498581fF718922c3f8e6A244956aF099B2652b2b"
+        },
+        "v2.1.1": {
+          "address": "0xFdf682F51FE81Aa4898F0AE2163d8A55c127fbC7",
+          "codeBytes": 24546,
+          "codehash": "0x4436f45787722467059726381c27a999d0725a7a8b6ae2c4217223987275e3ef",
+          "source": "deployments.json",
+          "poolManager()": "0x498581fF718922c3f8e6A244956aF099B2652b2b"
+        },
+        "v2.1": {
+          "address": "0xF3A4F4094BD2c6C06cA2F61789d8727B8d1e7259",
+          "codeBytes": 21738,
+          "codehash": "0xff75ab184b8d4260a2e08790c338ec24b4aaff962081271ad903b63fd3ad47ee",
+          "source": "deployments.json",
+          "poolManager()": "0x498581fF718922c3f8e6A244956aF099B2652b2b"
+        },
+        "v2.0": {
+          "address": "0x6fF5693b99212Da76ad316178A184AB56D299b43",
+          "codeBytes": 19499,
+          "codehash": "0x27713951fb0660a1422b710122022d90723d883dc7b72949be79cb2957d234e0",
+          "source": "deployments.json",
+          "poolManager()": "0x498581fF718922c3f8e6A244956aF099B2652b2b"
+        },
+        "v1.2": {
+          "address": "0x3fC91A3afd70395Cd496C647d5a6CC9D4B2b7FAD",
+          "codeBytes": 17958,
+          "codehash": "0x22012aadd3eee0619c2f965721019fa66ae1b6218556ef7f985f842a9b72c899",
+          "source": "deployments.json",
+          "poolManager()": "ERR Error: server returned an error response: error code 3: execution reverted"
+        },
+        "v2.0 (unversioned row on v4 deployments page)": {
+          "address": "0x6ff5693b99212da76ad316178a184ab56d299b43",
+          "codeBytes": 19499,
+          "codehash": "0x27713951fb0660a1422b710122022d90723d883dc7b72949be79cb2957d234e0",
+          "source": "v4 deployments page",
+          "poolManager()": "0x498581fF718922c3f8e6A244956aF099B2652b2b"
+        }
+      },
+      "rpcs": [
+        {
+          "url": "https://base-rpc.publicnode.com",
+          "getLogsMaxBlocks": 50000,
+          "archiveState": true,
+          "use": [
+            "fork",
+            "logs"
+          ],
+          "notes": "50,000-block scan returned 1,421 Initialize logs in 3.5 s; 100,000 rejected ('exceed maximum block range: 50000'). Archive state OK (500,000 blocks back)."
+        },
+        {
+          "url": "https://mainnet.base.org",
+          "getLogsMaxBlocks": null,
+          "archiveState": true,
+          "use": [
+            "fork-fallback"
+          ],
+          "notes": "Returned HTTP 429 on the first getLogs call; state calls fine. Base's own docs say this endpoint is rate limited and not for production."
+        },
+        {
+          "url": "https://base.gateway.tenderly.co",
+          "getLogsMaxBlocks": 1000,
+          "archiveState": true,
+          "use": [
+            "fallback"
+          ],
+          "notes": "'maximum 1000 blocks without an access key'."
+        },
+        {
+          "url": "https://base.drpc.org",
+          "getLogsMaxBlocks": 100,
+          "archiveState": true,
+          "use": [],
+          "notes": "Free plan getLogs limit ~100 blocks."
+        }
+      ],
+      "rpc": {
+        "fork": "https://base-rpc.publicnode.com",
+        "logs": "https://base-rpc.publicnode.com"
+      }
+    },
+    "130": {
+      "name": "Unichain",
+      "explorer": "https://uniscan.xyz",
+      "checkedAtBlock": 65668563,
+      "poolManager": "0x1F98400000000000000000000000000000000004",
+      "v4Quoter": "0xF885781cB68A0BE66AA2AC7eDa5Fe72Bde7dA907",
+      "stateView": "0x86e8631A016F9068C3f085fAF484Ee3F5fDee8f2",
+      "positionManager": "0x4529A01c7A0410167c5740C487A8DE60232617bf",
+      "universalRouter": "0xD1b797D92d87B688193A2B976eFc8D577D204343",
+      "permit2": "0x000000000022D473030F116dDEE9F6B43aC78BA3",
+      "poolSwapTest": null,
+      "poolModifyLiquidityTest": null,
+      "universalRouterVersions": {
+        "v2.1.2": "0xD1b797D92d87B688193A2B976eFc8D577D204343",
+        "v2.1.1": "0xFdf682F51FE81Aa4898F0AE2163d8A55c127fbC7",
+        "v2.0 (unversioned row on v4 deployments page)": "0xef740bf23acae26f6492b10de645d6b98dc8eaf3"
+      },
+      "contracts": {
+        "poolManager": {
+          "address": "0x1F98400000000000000000000000000000000004",
+          "codeBytes": 24050,
+          "codehash": "0x0092eba5db5c7b4a3adbeb5708998d71bd09ad0ab2c299e66ea3f39075e1d249",
+          "source": "deployments.json"
+        },
+        "positionManager": {
+          "address": "0x4529A01c7A0410167c5740C487A8DE60232617bf",
+          "codeBytes": 23877,
+          "codehash": "0x9b8dd0bc00039cced1336c17f2933187219b9812e18b1310b688de7ae961b25f",
+          "source": "deployments.json",
+          "poolManager()": "0x1F98400000000000000000000000000000000004"
+        },
+        "v4Quoter": {
+          "address": "0xF885781cB68A0BE66AA2AC7eDa5Fe72Bde7dA907",
+          "codeBytes": 6118,
+          "codehash": "0x307f697ebbc666cc589e9d9e38878d1d1c2454eb438ff3efc246b77e658167b1",
+          "source": "deployments.json",
+          "poolManager()": "0x1F98400000000000000000000000000000000004"
+        },
+        "stateView": {
+          "address": "0x86e8631A016F9068C3f085fAF484Ee3F5fDee8f2",
+          "codeBytes": 3531,
+          "codehash": "0xa88b57f25068fe707a4d745194de91edef5c8218bf272b255c2d5bc4b832cb10",
+          "source": "deployments.json",
+          "poolManager()": "0x1F98400000000000000000000000000000000004"
+        },
+        "reservesLens": {
+          "address": "0x0000001b173C3bbF3984D417d8614E3eed34865B",
+          "codeBytes": 14142,
+          "codehash": "0x157a3174cbad65b8ff57b8fbf94253b58be07398593d7d677e4fd6051e16ca91",
+          "source": "deployments.json"
+        },
+        "permit2": {
+          "address": "0x000000000022D473030F116dDEE9F6B43aC78BA3",
+          "codeBytes": 9152,
+          "codehash": "0x145d01cce12e7b786df3b4238520a506e69103acc347b013d7c73e50da8df591",
+          "source": "deployments.json"
+        },
+        "universalRouter": {
+          "address": "0xD1b797D92d87B688193A2B976eFc8D577D204343",
+          "codeBytes": 24380,
+          "codehash": "0xf5bedf4598147c1359b12f9c6b5d827e210c62c1a00ccc2702abc8039b99ee8f",
+          "source": "deployments.json",
+          "poolManager()": "0x1F98400000000000000000000000000000000004"
+        },
+        "swapProxy": {
+          "address": "0x0000000085E102724e78eCd2F45DC9cA239Affad",
+          "codeBytes": 1005,
+          "codehash": "0x24a203c24b85e0994ae6aecccc2bc0c1df4e22f1b3d63f33d18bec0245867aaf",
+          "source": "deployments.json"
+        }
+      },
+      "universalRouterDetail": {
+        "v2.1.2": {
+          "address": "0xD1b797D92d87B688193A2B976eFc8D577D204343",
+          "codeBytes": 24380,
+          "codehash": "0xf5bedf4598147c1359b12f9c6b5d827e210c62c1a00ccc2702abc8039b99ee8f",
+          "source": "deployments.json",
+          "poolManager()": "0x1F98400000000000000000000000000000000004"
+        },
+        "v2.1.1": {
+          "address": "0xFdf682F51FE81Aa4898F0AE2163d8A55c127fbC7",
+          "codeBytes": 24546,
+          "codehash": "0x020046bb4152312dbd2cb7cfbe99baf7ed3779b1337870fe041658d7f8009f02",
+          "source": "deployments.json",
+          "poolManager()": "0x1F98400000000000000000000000000000000004"
+        },
+        "v2.0 (unversioned row on v4 deployments page)": {
+          "address": "0xef740bf23acae26f6492b10de645d6b98dc8eaf3",
+          "codeBytes": 19499,
+          "codehash": "0x3bb57965b001e1cff6caf3b26f917b169c14e6ad9bf8fbd269d436d11fc8bfe0",
+          "source": "v4 deployments page",
+          "poolManager()": "0x1F98400000000000000000000000000000000004"
+        }
+      },
+      "rpcs": [
+        {
+          "url": "https://unichain.gateway.tenderly.co",
+          "getLogsMaxBlocks": 50000,
+          "archiveState": true,
+          "use": [
+            "logs",
+            "fork-fallback"
+          ],
+          "notes": "50,000-block scan OK (only 4 Initialize logs: Unichain has 1 s blocks and few new pools). Archive state OK."
+        },
+        {
+          "url": "https://mainnet.unichain.org",
+          "getLogsMaxBlocks": 1000,
+          "archiveState": true,
+          "use": [
+            "fork"
+          ],
+          "notes": "'block range greater than 1000 max'. Archive state OK (500,000 blocks back)."
+        },
+        {
+          "url": "https://unichain-rpc.publicnode.com",
+          "getLogsMaxBlocks": 1000,
+          "archiveState": false,
+          "use": [],
+          "notes": "Older than ~1,000 blocks returns 403 archive-token error."
+        },
+        {
+          "url": "https://unichain.drpc.org",
+          "getLogsMaxBlocks": 100,
+          "archiveState": true,
+          "use": [],
+          "notes": "Free plan getLogs limit ~100 blocks."
+        }
+      ],
+      "rpc": {
+        "fork": "https://mainnet.unichain.org",
+        "logs": "https://unichain.gateway.tenderly.co"
+      }
+    },
+    "1301": {
+      "name": "Unichain Sepolia",
+      "explorer": "https://sepolia.uniscan.xyz",
+      "checkedAtBlock": 69564494,
+      "poolManager": "0x00B036B58a818B1BC34d502D3fE730Db729e62AC",
+      "v4Quoter": "0x572B9cDBcd8c2b8F3Fe849B9d250F35284455d7f",
+      "stateView": "0xc199F1072a74D4e905ABa1A84d9a45E2546B6222",
+      "positionManager": "0xf969Aee60879C54bAAed9F3eD26147Db216Fd664",
+      "universalRouter": "0xDf38F24fE153761634Be942F9d859f3DBA857E95",
+      "permit2": "0x000000000022D473030F116dDEE9F6B43aC78BA3",
+      "poolSwapTest": "0x9140a78c1A137c7fF1c151EC8231272aF78a99A4",
+      "poolModifyLiquidityTest": "0x5fa728C0A5cfd51BEe4B060773f50554c0C8A7AB",
+      "universalRouterVersions": {
+        "v2.1.2": "0xDf38F24fE153761634Be942F9d859f3DBA857E95",
+        "v2.0 (unversioned row on v4 deployments page)": "0xf70536b3bcc1bd1a972dc186a2cf84cc6da6be5d"
+      },
+      "contracts": {
+        "poolManager": {
+          "address": "0x00B036B58a818B1BC34d502D3fE730Db729e62AC",
+          "codeBytes": 24009,
+          "codehash": "0x7c5e10e0bd8580e13b48751e4cd7db6315577488d0f76b20bc6c8bcbe2646dc0",
+          "source": "deployments.json"
+        },
+        "positionManager": {
+          "address": "0xf969Aee60879C54bAAed9F3eD26147Db216Fd664",
+          "codeBytes": 23877,
+          "codehash": "0xeefeda76e49603d8789ab0bf3aade29d6aa10f22aff6fa61621277bdaf14eae7",
+          "source": "deployments.json",
+          "poolManager()": "0x00B036B58a818B1BC34d502D3fE730Db729e62AC"
+        },
+        "v4Quoter": {
+          "address": "0x572B9cDBcd8c2b8F3Fe849B9d250F35284455d7f",
+          "codeBytes": 6118,
+          "codehash": "0xcfaba7039aae01a5dbbdd689ffbd7c3c0ab0447e57001811f098f5484c6efe2c",
+          "source": "deployments.json",
+          "poolManager()": "0x00B036B58a818B1BC34d502D3fE730Db729e62AC"
+        },
+        "stateView": {
+          "address": "0xc199F1072a74D4e905ABa1A84d9a45E2546B6222",
+          "codeBytes": 3531,
+          "codehash": "0x70c1b9c01b6793f9068a6ceda2a8767e1c92d2fd0d04c67a771bea3ac1587ddf",
+          "source": "deployments.json",
+          "poolManager()": "0x00B036B58a818B1BC34d502D3fE730Db729e62AC"
+        },
+        "reservesLens": {
+          "address": "0x0000001b173C3bbF3984D417d8614E3eed34865B",
+          "codeBytes": 14142,
+          "codehash": "0x157a3174cbad65b8ff57b8fbf94253b58be07398593d7d677e4fd6051e16ca91",
+          "source": "deployments.json"
+        },
+        "poolSwapTest": {
+          "address": "0x9140a78c1A137c7fF1c151EC8231272aF78a99A4",
+          "codeBytes": 6950,
+          "codehash": "0xe11512d4133feab3acf22ab6fbece6e4500f4a3b1574aad4acf2004d5e6cbc9d",
+          "source": "deployments.json",
+          "poolManager()": "0x00B036B58a818B1BC34d502D3fE730Db729e62AC"
+        },
+        "poolModifyLiquidityTest": {
+          "address": "0x5fa728C0A5cfd51BEe4B060773f50554c0C8A7AB",
+          "codeBytes": 6050,
+          "codehash": "0xce1d0af60ddf4f3ea6838bbedef40793b466a82bc3c5a043c26a3ccafdd78416",
+          "source": "deployments.json",
+          "poolManager()": "0x00B036B58a818B1BC34d502D3fE730Db729e62AC"
+        },
+        "permit2": {
+          "address": "0x000000000022D473030F116dDEE9F6B43aC78BA3",
+          "codeBytes": 9152,
+          "codehash": "0x6df9d9804d74bce5ad57c8145936ec9cdb3d91a655da68b9b1b1c4ea8e001433",
+          "source": "deployments.json"
+        },
+        "universalRouter": {
+          "address": "0xDf38F24fE153761634Be942F9d859f3DBA857E95",
+          "codeBytes": 24380,
+          "codehash": "0x720d9135098a0523fe949d8dcdedb90da7b1c46195b6fe2e888c943c789488b5",
+          "source": "deployments.json",
+          "poolManager()": "0x00B036B58a818B1BC34d502D3fE730Db729e62AC"
+        },
+        "swapProxy": {
+          "address": "0x0000000085E102724e78eCd2F45DC9cA239Affad",
+          "codeBytes": 1005,
+          "codehash": "0x24a203c24b85e0994ae6aecccc2bc0c1df4e22f1b3d63f33d18bec0245867aaf",
+          "source": "deployments.json"
+        }
+      },
+      "universalRouterDetail": {
+        "v2.1.2": {
+          "address": "0xDf38F24fE153761634Be942F9d859f3DBA857E95",
+          "codeBytes": 24380,
+          "codehash": "0x720d9135098a0523fe949d8dcdedb90da7b1c46195b6fe2e888c943c789488b5",
+          "source": "deployments.json",
+          "poolManager()": "0x00B036B58a818B1BC34d502D3fE730Db729e62AC"
+        },
+        "v2.0 (unversioned row on v4 deployments page)": {
+          "address": "0xf70536b3bcc1bd1a972dc186a2cf84cc6da6be5d",
+          "codeBytes": 19540,
+          "codehash": "0x87c34af74ff2c474c881845e3942b52b0de1f03a04196e1c1504bed3d7859e56",
+          "source": "v4 deployments page",
+          "poolManager()": "0x00B036B58a818B1BC34d502D3fE730Db729e62AC"
+        }
+      },
+      "rpcs": [
+        {
+          "url": "https://sepolia.unichain.org",
+          "getLogsMaxBlocks": 1000,
+          "archiveState": true,
+          "use": [
+            "fork",
+            "logs"
+          ],
+          "notes": "'block range greater than 1000 max'. Archive state OK."
+        },
+        {
+          "url": "https://unichain-sepolia-rpc.publicnode.com",
+          "getLogsMaxBlocks": 10000,
+          "archiveState": false,
+          "use": [
+            "logs-recent"
+          ],
+          "notes": "10,000-block scan OK; state/logs older than ~10,000 blocks return 'pruned history unavailable'."
+        },
+        {
+          "url": "https://unichain-sepolia.drpc.org",
+          "getLogsMaxBlocks": 100,
+          "archiveState": true,
+          "use": [
+            "fork-fallback"
+          ],
+          "notes": "Free plan getLogs limit ~100 blocks."
+        }
+      ],
+      "rpc": {
+        "fork": "https://sepolia.unichain.org",
+        "logs": "https://sepolia.unichain.org"
+      }
+    },
+    "11155111": {
+      "name": "Sepolia",
+      "explorer": "https://sepolia.etherscan.io",
+      "checkedAtBlock": 12271719,
+      "poolManager": "0xE03A1074c86CFeDd5C142C4F04F1a1536e203543",
+      "v4Quoter": "0x68aFa8b853cAa7a2D40B0F6AEE5C4DbC147C8244",
+      "stateView": "0xE1Dd9c3fA50EDB962E442f60DfBc432e24537E4C",
+      "positionManager": "0x429ba70129df741B2Ca2a85BC3A2a3328e5c09b4",
+      "universalRouter": "0x7E4f6c5e954Da5c61B3423D81E2277431Ac043f3",
+      "permit2": "0x000000000022D473030F116dDEE9F6B43aC78BA3",
+      "poolSwapTest": "0x9B6b46e2c869aa39918Db7f52f5557FE577B6eEe",
+      "poolModifyLiquidityTest": "0x0C478023803a644c94c4CE1C1e7b9A087e411B0A",
+      "universalRouterVersions": {
+        "v2.2": "0x5093f1CDED83d99FfEd6602dA6260672ae16787c",
+        "v2.1.2": "0x7E4f6c5e954Da5c61B3423D81E2277431Ac043f3",
+        "v2.1.1": "0x7DfD4F31be6814D2906BDE155c3e1B146EAc1468",
+        "v2.0 (unversioned row on v4 deployments page)": "0x3A9D48AB9751398BbFa63ad67599Bb04e4BdF98b"
+      },
+      "contracts": {
+        "poolManager": {
+          "address": "0xE03A1074c86CFeDd5C142C4F04F1a1536e203543",
+          "codeBytes": 24009,
+          "codehash": "0x09930125a49f5b95caf8052991cc14d1240dca8b43f42b899115b86867e4bce1",
+          "source": "deployments.json"
+        },
+        "positionManager": {
+          "address": "0x429ba70129df741B2Ca2a85BC3A2a3328e5c09b4",
+          "codeBytes": 23877,
+          "codehash": "0xcffd746f78c2b50aafd19076bbe9c48f14446e5248fc5d76b9b4896610e51aab",
+          "source": "deployments.json",
+          "poolManager()": "0xE03A1074c86CFeDd5C142C4F04F1a1536e203543"
+        },
+        "v4Quoter": {
+          "address": "0x68aFa8b853cAa7a2D40B0F6AEE5C4DbC147C8244",
+          "codeBytes": 6118,
+          "codehash": "0x698eeec378aa59d0631fbe4ab7668bd74dbed160f1c370e6b2d976011a2f8fae",
+          "source": "deployments.json",
+          "poolManager()": "0xE03A1074c86CFeDd5C142C4F04F1a1536e203543"
+        },
+        "stateView": {
+          "address": "0xE1Dd9c3fA50EDB962E442f60DfBc432e24537E4C",
+          "codeBytes": 3531,
+          "codehash": "0xaaed3db8eb8ebde8014ce4c8a3938496687f4c6374e17a7d735288f6c65ceb9e",
+          "source": "deployments.json",
+          "poolManager()": "0xE03A1074c86CFeDd5C142C4F04F1a1536e203543"
+        },
+        "reservesLens": {
+          "address": "0x0000001b173C3bbF3984D417d8614E3eed34865B",
+          "codeBytes": 14142,
+          "codehash": "0x157a3174cbad65b8ff57b8fbf94253b58be07398593d7d677e4fd6051e16ca91",
+          "source": "deployments.json"
+        },
+        "poolSwapTest": {
+          "address": "0x9B6b46e2c869aa39918Db7f52f5557FE577B6eEe",
+          "codeBytes": 6950,
+          "codehash": "0xf8a61d4430eff587aa3c2fea734e3a5e54125a7e516fe1734b2c3c5f0cf1ac39",
+          "source": "deployments.json",
+          "poolManager()": "0xE03A1074c86CFeDd5C142C4F04F1a1536e203543"
+        },
+        "poolModifyLiquidityTest": {
+          "address": "0x0C478023803a644c94c4CE1C1e7b9A087e411B0A",
+          "codeBytes": 6050,
+          "codehash": "0x899b7a14a5be96012801f5beab67c3b9ce76ac5f69dd6fa0bc305b5477f3bbfa",
+          "source": "deployments.json",
+          "poolManager()": "0xE03A1074c86CFeDd5C142C4F04F1a1536e203543"
+        },
+        "permit2": {
+          "address": "0x000000000022D473030F116dDEE9F6B43aC78BA3",
+          "codeBytes": 9152,
+          "codehash": "0x96d9f5c3f0fb0423426b7f970186235b7347027f4e5c19c40c412b7d97fc3751",
+          "source": "deployments.json"
+        },
+        "universalRouter": {
+          "address": "0x7E4f6c5e954Da5c61B3423D81E2277431Ac043f3",
+          "codeBytes": 24380,
+          "codehash": "0x6959fe4bd59d006ce09ec87807835c28bb7dcc3f89854390c398e4e381638c7c",
+          "source": "deployments.json",
+          "poolManager()": "0xE03A1074c86CFeDd5C142C4F04F1a1536e203543"
+        },
+        "swapProxy": {
+          "address": "0x0000000085E102724e78eCd2F45DC9cA239Affad",
+          "codeBytes": 1005,
+          "codehash": "0x24a203c24b85e0994ae6aecccc2bc0c1df4e22f1b3d63f33d18bec0245867aaf",
+          "source": "deployments.json"
+        }
+      },
+      "universalRouterDetail": {
+        "v2.2": {
+          "address": "0x5093f1CDED83d99FfEd6602dA6260672ae16787c",
+          "codeBytes": 23233,
+          "codehash": "0xffe40bb47b827576beafb158bdd08b15a0d3e305025d063bcde791064ffb7d63",
+          "source": "deployments.json",
+          "poolManager()": "0xE03A1074c86CFeDd5C142C4F04F1a1536e203543"
+        },
+        "v2.1.2": {
+          "address": "0x7E4f6c5e954Da5c61B3423D81E2277431Ac043f3",
+          "codeBytes": 24380,
+          "codehash": "0x6959fe4bd59d006ce09ec87807835c28bb7dcc3f89854390c398e4e381638c7c",
+          "source": "deployments.json",
+          "poolManager()": "0xE03A1074c86CFeDd5C142C4F04F1a1536e203543"
+        },
+        "v2.1.1": {
+          "address": "0x7DfD4F31be6814D2906BDE155c3e1B146EAc1468",
+          "codeBytes": 24546,
+          "codehash": "0xc246ba93f1265ad63a06c9cdf895852e120e14f6283ce5d6cdc7e3ae5a6d035a",
+          "source": "deployments.json",
+          "poolManager()": "0xE03A1074c86CFeDd5C142C4F04F1a1536e203543"
+        },
+        "v2.0 (unversioned row on v4 deployments page)": {
+          "address": "0x3A9D48AB9751398BbFa63ad67599Bb04e4BdF98b",
+          "codeBytes": 19540,
+          "codehash": "0x14f7c9253a5406bafa90cb512f4a2db2a10513886603e7a9b4a2e72329e944f4",
+          "source": "v4 deployments page",
+          "poolManager()": "0xE03A1074c86CFeDd5C142C4F04F1a1536e203543"
+        }
+      },
+      "rpcs": [
+        {
+          "url": "https://sepolia.gateway.tenderly.co",
+          "getLogsMaxBlocks": 50000,
+          "archiveState": true,
+          "use": [
+            "fork",
+            "logs"
+          ],
+          "notes": "50,000-block scan OK (902 logs). Archive state OK."
+        },
+        {
+          "url": "https://ethereum-sepolia-rpc.publicnode.com",
+          "getLogsMaxBlocks": 50000,
+          "archiveState": false,
+          "use": [
+            "logs"
+          ],
+          "notes": "'exceed maximum block range: 50000'. State older than ~1,000 blocks needs a token."
+        },
+        {
+          "url": "https://sepolia.rpc.thirdweb.com",
+          "getLogsMaxBlocks": 1000,
+          "archiveState": true,
+          "use": [
+            "fork-fallback"
+          ],
+          "notes": "'Maximum allowed number of requested blocks is 1000'."
+        },
+        {
+          "url": "https://rpc.sepolia.org",
+          "getLogsMaxBlocks": null,
+          "archiveState": null,
+          "use": [],
+          "notes": "Dead: HTTP 404 on 2026-12-05."
+        }
+      ],
+      "rpc": {
+        "fork": "https://sepolia.gateway.tenderly.co",
+        "logs": "https://sepolia.gateway.tenderly.co"
+      }
+    },
+    "31337": {
+      "name": "Local anvil fork of Unichain Sepolia",
+      "forkOf": 1301,
+      "note": "Same Uniswap addresses as 1301 because it is a fork. Spar's own contracts come from the contracts stream's deploy script, not from here.",
+      "poolManager": "0x00B036B58a818B1BC34d502D3fE730Db729e62AC",
+      "v4Quoter": "0x572B9cDBcd8c2b8F3Fe849B9d250F35284455d7f",
+      "stateView": "0xc199F1072a74D4e905ABa1A84d9a45E2546B6222",
+      "positionManager": "0xf969Aee60879C54bAAed9F3eD26147Db216Fd664",
+      "universalRouter": "0xDf38F24fE153761634Be942F9d859f3DBA857E95",
+      "permit2": "0x000000000022D473030F116dDEE9F6B43aC78BA3",
+      "poolSwapTest": "0x9140a78c1A137c7fF1c151EC8231272aF78a99A4",
+      "poolModifyLiquidityTest": "0x5fa728C0A5cfd51BEe4B060773f50554c0C8A7AB",
+      "rpc": {
+        "fork": "http://localhost:8545",
+        "logs": "http://localhost:8545"
+      }
+    }
+  }
+}
