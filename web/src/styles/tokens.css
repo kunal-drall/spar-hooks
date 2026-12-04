@@ -1,0 +1,123 @@
+/* Spar design tokens.
+   A crash-test lab: calibration yellow on asphalt black, concrete paper,
+   signage type (Archivo, expanded) over a plain text face (Plex Sans),
+   and Plex Mono for every number, address and bps value. */
+
+:root {
+  /* Brand */
+  --yellow: #e8b400;
+  --yellow-ink: #17150f; /* text and stripes on yellow */
+  --black: #17150f;
+
+  /* Light theme (default) */
+  --paper: #eff0ee;
+  --surface: #ffffff;
+  --surface-2: #e4e5e1;
+  --ink: #17150f;
+  --ink-2: #4f4d46;
+  --ink-3: #64625a;
+  --line: #cbccc6;
+  --line-strong: #17150f;
+  --focus: #1d5fd1;
+
+  /* Grades and statuses. Each passes 4.5:1 as text on --surface and --paper. */
+  --fail: #b8231a;
+  --fail-bg: #fbe7e4;
+  --warn: #9a4c00;
+  --warn-bg: #fbeedd;
+  --pass: #1a6e42;
+  --pass-bg: #e2f2e8;
+  --muted-bg: #e4e5e1;
+
+  /* Yellow fails contrast as text on light paper, so accents use ink plus a yellow rule. */
+  --accent-text: #17150f;
+  --link-rule: #e8b400;
+
+  /* Hazard stripes: the part of the trade the hook kept. */
+  --hazard: repeating-linear-gradient(
+    -45deg,
+    var(--yellow) 0 7px,
+    var(--yellow-ink) 7px 14px
+  );
+
+  /* Type */
+  --font-display: "Archivo Variable", "Archivo", "Helvetica Neue", Arial, sans-serif;
+  --font-text: "IBM Plex Sans", "Helvetica Neue", Arial, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
+
+  /* Type scale (major third from 16px; display step is fluid) */
+  --step--1: 0.8125rem;
+  --step-0: 1rem;
+  --step-1: 1.25rem;
+  --step-2: 1.5625rem;
+  --step-3: clamp(1.6rem, 1.3rem + 1.2vw, 2.25rem);
+  --step-4: clamp(2.1rem, 1.3rem + 3.4vw, 4rem);
+
+  /* Space */
+  --s-1: 4px;
+  --s-2: 8px;
+  --s-3: 12px;
+  --s-4: 16px;
+  --s-5: 24px;
+  --s-6: 32px;
+  --s-7: 48px;
+  --s-8: 72px;
+  --s-9: 112px;
+
+  --gutter: 16px;
+  --max: 1180px;
+  --radius: 3px;
+
+  color-scheme: light;
+}
+
+@media (min-width: 720px) {
+  :root {
+    --gutter: 32px;
+  }
+}
+
+/* Dark theme: follows the system unless the visitor picked light. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper: #141310;
+    --surface: #1d1c18;
+    --surface-2: #26251f;
+    --ink: #f1efe6;
+    --ink-2: #bdbaae;
+    --ink-3: #a29f93;
+    --line: #3a382f;
+    --line-strong: #f1efe6;
+    --focus: #7fb0ff;
+    --fail: #ff7a68;
+    --fail-bg: #3a1a15;
+    --warn: #ffa64d;
+    --warn-bg: #3a2610;
+    --pass: #5fd09a;
+    --pass-bg: #12301f;
+    --muted-bg: #26251f;
+    --accent-text: #e8b400;
+    color-scheme: dark;
+  }
+}
+
+:root[data-theme="dark"] {
+  --paper: #141310;
+  --surface: #1d1c18;
+  --surface-2: #26251f;
+  --ink: #f1efe6;
+  --ink-2: #bdbaae;
+  --ink-3: #a29f93;
+  --line: #3a382f;
+  --line-strong: #f1efe6;
+  --focus: #7fb0ff;
+  --fail: #ff7a68;
+  --fail-bg: #3a1a15;
+  --warn: #ffa64d;
+  --warn-bg: #3a2610;
+  --pass: #5fd09a;
+  --pass-bg: #12301f;
+  --muted-bg: #26251f;
+  --accent-text: #e8b400;
+  color-scheme: dark;
+}
