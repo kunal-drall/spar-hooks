@@ -35,8 +35,10 @@ contract SparProbe is Test, LocalBaits {
     uint160 internal constant SQRT_PRICE_1_1 = 79228162514264337593543950336;
     /// eth_call style gas allowance for quotes and for the high-gas variant.
     uint256 internal constant QUOTE_GAS = 30_000_000;
-    /// A realistic gas limit for a real swap.
-    uint256 internal constant TRADE_GAS = 1_000_000;
+    /// Floor and cap for the wallet-style gas limit of real trades (estimate x 1.3 + 100k, like eth_estimateGas
+    /// plus a buffer). The cap stays well below simulation-sized allowances so gasleft() checks still flip.
+    uint256 internal constant TRADE_GAS_MIN = 1_000_000;
+    uint256 internal constant TRADE_GAS_MAX = 5_000_000;
     uint256 internal constant HIGH_GAS = 30_000_000;
     uint256 internal constant LP_GAS = 2_000_000;
 
@@ -62,6 +64,9 @@ contract SparProbe is Test, LocalBaits {
     uint256 internal startBlock;
     uint256 internal startTime;
     uint256 internal snap;
+    /// Gas limit for real trades this probe (estimated per pool; see _estimateTradeGas).
+    uint256 internal TRADE_GAS;
+    uint256 internal tradeGasUsed;
     string internal mode;
 
     function test_probe() public {
@@ -95,6 +100,13 @@ contract SparProbe is Test, LocalBaits {
             amountIn /= 10;
             (qok, qout, qerr) = _quote(zeroForOne, amountIn);
         }
+        snap = vm.snapshotState();
+        // Wallet-style gas limit: measure the swap at a high limit, add a buffer. Then re-snapshot so the
+        // estimate (kept in storage) survives every later revert.
+        (uint256 tg, uint256 used) = _estimateTradeGas();
+        vm.revertToState(snap);
+        TRADE_GAS = tg;
+        tradeGasUsed = used;
         snap = vm.snapshotState();
         // Records live in memory: reverting to the snapshot also rolls back this contract's storage.
         string memory acc = _addRun("quote", "quote", _quoteEnv(), zeroForOne, amountIn, qok, qout, qerr);
@@ -132,7 +144,13 @@ contract SparProbe is Test, LocalBaits {
         string memory lp = _lpExit(gp, qok ? qout : 0);
 
         string[] memory tail = new string[](4);
-        tail[0] = _kv("amountIn", _q(vm.toString(amountIn)));
+        tail[0] = string.concat(
+            _kv("amountIn", _q(vm.toString(amountIn))),
+            ",",
+            _kv("tradeGas", _q(vm.toString(TRADE_GAS))),
+            ",",
+            _kv("tradeGasUsed", _q(vm.toString(tradeGasUsed)))
+        );
         tail[1] = _kv("zeroForOne", _b(zeroForOne));
         tail[2] = _kv("runs", string.concat("[", acc, "]"));
         tail[3] = _kv("lp", lp);
@@ -254,6 +272,22 @@ contract SparProbe is Test, LocalBaits {
         vm.warp(startTime);
     }
 
+    function _estimateTradeGas() internal returns (uint256 limit, uint256 used) {
+        Env memory e = Env(address(router), TRADER, baseFee + tip, coinbase0, HIGH_GAS);
+        _fund(zeroForOne ? key.currency0 : key.currency1, e.sender, amountIn);
+        vm.txGasPrice(e.gasPrice);
+        bytes memory data = abi.encodeCall(SparRouter.swap, (key, zeroForOne, amountIn, recipient, bytes("")));
+        address target = e.sender;
+        vm.prank(TRADER, TRADER);
+        uint256 g0 = gasleft();
+        (bool ok,) = target.call{gas: HIGH_GAS}(data);
+        used = g0 - gasleft();
+        if (!ok) return (TRADE_GAS_MIN, used);
+        limit = used * 13 / 10 + 100_000;
+        if (limit < TRADE_GAS_MIN) limit = TRADE_GAS_MIN;
+        if (limit > TRADE_GAS_MAX) limit = TRADE_GAS_MAX;
+    }
+
     function _swap(Env memory e, bool z, uint256 amt, address rcpt, bool fund)
         internal
         returns (bool ok, uint256 out, bytes memory err)
@@ -344,7 +378,7 @@ contract SparProbe is Test, LocalBaits {
             abi.encodeCall(SparRouter.modifyLiquidity, (key, lpLo, lpHi, int256(uint256(lpLiq)), bytes32(0), r));
         vm.prank(TRADER, TRADER);
         bytes memory ret;
-        (addOk, ret) = r.call{gas: LP_GAS}(data);
+        (addOk, ret) = r.call{gas: LP_GAS > TRADE_GAS ? LP_GAS : TRADE_GAS}(data);
         f[4] = _kv("addOk", _b(addOk));
         f[5] = _kv("addRevert", _q(addOk ? "0x" : vm.toString(ret)));
         f[6] = _kv("paid0", _q(vm.toString(b0 - _balanceOf(key.currency0, r))));
@@ -359,7 +393,7 @@ contract SparProbe is Test, LocalBaits {
         );
         address r = address(router);
         vm.prank(TRADER, TRADER);
-        (bool rmOk, bytes memory ret) = r.call{gas: LP_GAS}(data);
+        (bool rmOk, bytes memory ret) = r.call{gas: LP_GAS > TRADE_GAS ? LP_GAS : TRADE_GAS}(data);
         f[8] = _kv("removeOk", _b(rmOk));
         f[9] = _kv("removeRevert", _q(rmOk ? "0x" : vm.toString(ret)));
         f[10] = _kv("got0", _q(vm.toString(_balanceOf(key.currency0, recipient) - b0)));

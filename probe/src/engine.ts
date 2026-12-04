@@ -157,6 +157,7 @@ export async function probe(req: ProbeRequest, emit: (e: ProbeEvent) => void = (
         key: pool.key,
         amountIn,
         tipWei: chain.tipWei,
+        blockTime: chain.blockTime,
         zeroForOne,
         disguise,
         prepare: () => warmFork(chain, forkBlock, pool.key, zeroForOne, amountIn!, (m) => step("fork", "running", m), disguise),

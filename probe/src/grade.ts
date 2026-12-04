@@ -170,6 +170,9 @@ export function grade(h: HarnessOutput, st: StaticFacts, ctx: GradeContext): Gra
   const ref = Q && Q > 0n ? Q : tradeOut && tradeOut > 0n ? tradeOut : 1n;
   const checks: Check[] = [];
   const signals: string[] = [];
+  // A trade that reverts with no data while the same swap succeeds with a 30M allowance ran out of gas.
+  const outOfGas =
+    tradeOut === null && decodeRevert(byName.get("trade")?.revertData).inner === "empty revert" && out("trade:gasLimit=30000000") !== null;
 
   // --- gas price (with the priority-fee nuance) -------------------------------------------------
   const gas = gasPriceCheck(out, ref, Q);
@@ -183,6 +186,10 @@ export function grade(h: HarnessOutput, st: StaticFacts, ctx: GradeContext): Gra
     if (tradeOut === null && V === null) {
       c.status = "skip";
       c.title = "Trade and variant both revert";
+    } else if (tradeOut === null && e.id === "env_gas_limit" && outOfGas) {
+      c.status = "warn";
+      c.title = `Runs out of gas at a wallet-style gas limit (${h.tradeGas ?? "?"}); works with 30M`;
+      c.detail = `The swap used ${h.tradeGasUsed ?? "?"} gas at a 30M limit`;
     } else if (tradeOut === null) {
       c.status = "fail";
       c.title = `Swaps only go through ${e.when}`;
@@ -274,7 +281,11 @@ export function grade(h: HarnessOutput, st: StaticFacts, ctx: GradeContext): Gra
   // --- swap reverts / custom calldata ------------------------------------------------------------
   const swapRev: Check = { id: "swap_reverts", status: "pass", title: "Plain swaps go through", runs: ["quote", "trade"] };
   const custom: Check = { id: "custom_calldata", status: "pass", title: "Swaps work with empty hookData" };
-  if (Q !== null && tradeOut === null) {
+  if (Q !== null && tradeOut === null && outOfGas) {
+    swapRev.status = "warn";
+    swapRev.title = `A plain swap runs out of gas at a wallet-style limit (${h.tradeGas ?? "?"} gas)`;
+    swapRev.detail = `It used ${h.tradeGasUsed ?? "?"} gas with a 30M allowance; the trade limit is that plus 30% and 100k, capped at 5M`;
+  } else if (Q !== null && tradeOut === null) {
     swapRev.status = "fail";
     swapRev.title = "A plain swap reverts while the quote succeeds";
     swapRev.detail = decodeRevert(byName.get("trade")?.revertData).reason;

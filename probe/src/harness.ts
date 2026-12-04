@@ -76,6 +76,8 @@ export interface HarnessOutput {
   proxy: { implementation: Hex; beacon: Hex; admin: Hex; proxiable: Hex };
   code: Hex;
   amountIn?: string;
+  tradeGas?: string;
+  tradeGasUsed?: string;
   zeroForOne?: boolean;
   runs?: HarnessRun[];
   lp?: HarnessLp;
@@ -105,6 +107,7 @@ export interface HarnessInput {
   key?: PoolKeyInput;
   amountIn?: bigint;
   tipWei?: bigint;
+  blockTime?: number;
   zeroForOne?: boolean;
   timeoutMs?: number;
   /** Fresh per-probe identities so a hook can't recognise the probe by address. */
@@ -163,6 +166,7 @@ async function runOnce(
     FOUNDRY_DISABLE_NIGHTLY_WARNING: "1",
   };
   if (input.tipWei !== undefined) env.SPAR_TIP_WEI = input.tipWei.toString();
+  if (input.blockTime !== undefined) env.SPAR_BLOCK_TIME = String(input.blockTime);
   if (input.zeroForOne !== undefined) env.SPAR_ZERO_FOR_ONE = String(input.zeroForOne);
   if (input.amountIn !== undefined) env.SPAR_AMOUNT_IN = input.amountIn.toString();
   const d = input.disguise ?? newDisguise();

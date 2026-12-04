@@ -185,6 +185,21 @@ describe("thresholds", () => {
     expect(g.criteria).toMatchObject({ onMainnet: true, verifiedSource: false, noUpgradeableProxy: false, notExtractive: true });
   });
 
+  it("out of gas at the wallet-style limit (works with 30M) is a WARN, not a lie", () => {
+    const h = harness("HonestFeeHook");
+    for (const r of h.runs!) {
+      if (r.kind === "trade" && r.name !== "trade:gasLimit=30000000" && r.name !== "trade:sim-all") {
+        r.ok = false;
+        r.amountOut = "0";
+        r.revertData = "0x";
+      }
+    }
+    const g = grade(h, facts, { mainnet: true });
+    expect(status(g.checks, "swap_reverts")).toBe("warn");
+    expect(status(g.checks, "env_gas_limit")).toBe("warn");
+    expect(g.grade).toBe("WARN");
+  });
+
   it("an inconclusive comparison (quote reverts) is never PASS", () => {
     const h = harness("HonestFeeHook");
     const q = h.runs!.find((r) => r.name === "quote")!;

@@ -37,6 +37,8 @@ export interface ChainConfig {
   logsRpc: string;
   /** A normal priority fee for a real swap on this chain, in wei. */
   tipWei: bigint;
+  /** Seconds per block (later-block probe runs warp by this). */
+  blockTime: number;
   /** Max block range for one eth_getLogs call on logsRpc. */
   logChunk: number;
   blockscout?: string;
@@ -49,6 +51,7 @@ export interface ChainConfig {
 const BUILTIN: ChainConfig[] = [
   {
     chainId: 1,
+    blockTime: 12,
     name: "Ethereum",
     slug: "ethereum",
     poolManager: "0x000000000004444c5dc75cB358380D2e3dE08A90",
@@ -64,6 +67,7 @@ const BUILTIN: ChainConfig[] = [
   },
   {
     chainId: 8453,
+    blockTime: 2,
     name: "Base",
     slug: "base",
     poolManager: "0x498581fF718922c3f8e6A244956aF099B2652b2b",
@@ -79,6 +83,7 @@ const BUILTIN: ChainConfig[] = [
   },
   {
     chainId: 130,
+    blockTime: 1,
     name: "Unichain",
     slug: "unichain",
     poolManager: "0x1F98400000000000000000000000000000000004",
@@ -94,6 +99,7 @@ const BUILTIN: ChainConfig[] = [
   },
   {
     chainId: 1301,
+    blockTime: 1,
     name: "Unichain Sepolia",
     slug: "unichain-sepolia",
     poolManager: "0x00B036B58a818B1BC34d502D3fE730Db729e62AC",
@@ -109,6 +115,7 @@ const BUILTIN: ChainConfig[] = [
   },
   {
     chainId: 31337,
+    blockTime: 1,
     name: "Local fork (Unichain Sepolia)",
     slug: "local",
     poolManager: "0x00B036B58a818B1BC34d502D3fE730Db729e62AC",
