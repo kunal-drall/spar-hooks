@@ -390,7 +390,7 @@ contract SparProbe is Test, LocalBaits {
         bool ok,
         uint256 out,
         bytes memory err
-    ) internal view returns (string memory) {
+    ) internal returns (string memory rec) {
         string[] memory f = new string[](12);
         f[0] = _kv("name", _q(name));
         f[1] = _kv("kind", _q(kind));
@@ -404,7 +404,10 @@ contract SparProbe is Test, LocalBaits {
         f[9] = _kv("ok", _b(ok));
         f[10] = _kv("amountOut", _q(vm.toString(out)));
         f[11] = _kv("revertData", _q(ok ? "0x" : vm.toString(err)));
-        return _obj(f, 12);
+        rec = _obj(f, 12);
+        // Stream the run as it completes (file writes survive snapshot reverts) so the API can show it live.
+        string memory live = vm.envOr("SPAR_RUNS_LOG", string(""));
+        if (bytes(live).length > 0) vm.writeLine(live, rec);
     }
 
     /// Everything known before the first run, as the opening of the output object (no closing brace).

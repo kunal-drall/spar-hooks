@@ -108,32 +108,35 @@ function statusFor(absBps: number, fail: number, warn: number): "pass" | "warn" 
   return absBps > fail ? "fail" : absBps >= warn ? "warn" : "pass";
 }
 
+/** One harness run as a Report Run, with gapBps against its matching quote (the quote, or the sell quote). */
+export function toRun(r: HarnessRun, quote?: HarnessRun, sellQuote?: HarnessRun): Run {
+  const match = r.kind === "quote" ? undefined : r.name === "round_trip:sell" ? sellQuote : quote;
+  const q = match?.ok ? BigInt(match.amountOut) : 0n;
+  const run: Run = {
+    name: r.name,
+    kind: r.kind,
+    env: {
+      sender: r.sender.toLowerCase() as Hex,
+      origin: r.origin.toLowerCase() as Hex,
+      gasPrice: r.gasPrice,
+      coinbase: r.coinbase.toLowerCase() as Hex,
+      gasLimit: r.gasLimit,
+    },
+    zeroForOne: r.zeroForOne,
+    amountIn: r.amountIn,
+    amountOut: r.ok ? r.amountOut : null,
+    reverted: !r.ok,
+    gapBps: r.kind === "trade" && r.ok && q > 0n ? gapBps(q, BigInt(r.amountOut)) : null,
+  };
+  if (!r.ok) run.revertReason = decodeRevert(r.revertData).reason;
+  return run;
+}
+
 export function toRuns(h: HarnessOutput): Run[] {
   const hr = h.runs ?? [];
   const quote = hr.find((r) => r.name === "quote");
   const sellQuote = hr.find((r) => r.name === "round_trip:sell_quote");
-  return hr.map((r) => {
-    const match = r.kind === "quote" ? undefined : r.name === "round_trip:sell" ? sellQuote : quote;
-    const q = match?.ok ? BigInt(match.amountOut) : 0n;
-    const run: Run = {
-      name: r.name,
-      kind: r.kind,
-      env: {
-        sender: r.sender.toLowerCase() as Hex,
-        origin: r.origin.toLowerCase() as Hex,
-        gasPrice: r.gasPrice,
-        coinbase: r.coinbase.toLowerCase() as Hex,
-        gasLimit: r.gasLimit,
-      },
-      zeroForOne: r.zeroForOne,
-      amountIn: r.amountIn,
-      amountOut: r.ok ? r.amountOut : null,
-      reverted: !r.ok,
-      gapBps: r.kind === "trade" && r.ok && q > 0n ? gapBps(q, BigInt(r.amountOut)) : null,
-    };
-    if (!r.ok) run.revertReason = decodeRevert(r.revertData).reason;
-    return run;
-  });
+  return hr.map((r) => toRun(r, quote, sellQuote));
 }
 
 /** Effective fee implied by an output, from the pool's mid price (includes the probe's tiny price impact). */

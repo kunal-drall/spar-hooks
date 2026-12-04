@@ -32,6 +32,7 @@ async function main() {
       from: { type: "string", default: "research/targets.json" },
       limit: { type: "string" },
       quiet: { type: "boolean", default: false },
+      fresh: { type: "boolean", default: false },
     },
   });
 
@@ -83,7 +84,7 @@ async function main() {
   }
   if (cmd === "scan") {
     const { scan } = await import("./scan.ts");
-    await scan({ chain: values.chain!, from: values.from!, limit: values.limit ? Number(values.limit) : undefined, rpc: values.rpc });
+    await scan({ chain: values.chain!, from: values.from!, limit: values.limit ? Number(values.limit) : undefined, rpc: values.rpc, fresh: values.fresh });
     return;
   }
   process.stdout.write(HELP);

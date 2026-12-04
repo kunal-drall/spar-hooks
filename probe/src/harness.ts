@@ -1,6 +1,6 @@
 // Runs the Foundry probe harness (probe/harness) and parses its JSON output.
 import { spawn } from "node:child_process";
-import { mkdirSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { randomUUID } from "node:crypto";
 import type { Hex } from "../../specs/report.ts";
@@ -99,20 +99,46 @@ export interface HarnessInput {
 // One harness at a time: keeps compiles from racing and keeps public RPC load low.
 let queue: Promise<unknown> = Promise.resolve();
 
-export function runHarness(input: HarnessInput, onLine?: (line: string) => void): Promise<HarnessOutput> {
-  const next = queue.then(() => runOnce(input, onLine));
+export function runHarness(
+  input: HarnessInput,
+  onLine?: (line: string) => void,
+  onRun?: (run: HarnessRun) => void,
+): Promise<HarnessOutput> {
+  const next = queue.then(() => runOnce(input, onLine, onRun));
   queue = next.catch(() => undefined);
   return next;
 }
 
-async function runOnce(input: HarnessInput, onLine?: (line: string) => void): Promise<HarnessOutput> {
+async function runOnce(
+  input: HarnessInput,
+  onLine?: (line: string) => void,
+  onRun?: (run: HarnessRun) => void,
+): Promise<HarnessOutput> {
   const dir = join(DATA_DIR, "runs");
   mkdirSync(dir, { recursive: true });
   const out = join(dir, `${Date.now()}-${randomUUID().slice(0, 8)}.json`);
+  const live = `${out}.runs.jsonl`;
+  let liveOffset = 0;
+  const drain = () => {
+    if (!onRun || !existsSync(live)) return;
+    const buf = readFileSync(live, "utf8");
+    const end = buf.lastIndexOf("\n") + 1;
+    for (const line of buf.slice(liveOffset, end).split("\n")) {
+      if (!line.trim()) continue;
+      try {
+        onRun(JSON.parse(line));
+      } catch {
+        // partial line; picked up next time
+      }
+    }
+    liveOffset = end;
+  };
+  const poll = onRun ? setInterval(drain, 250) : undefined;
   const env: Record<string, string> = {
     ...(process.env as Record<string, string>),
     SPAR_MODE: input.mode,
     SPAR_OUT: out,
+    SPAR_RUNS_LOG: live,
     FOUNDRY_DISABLE_NIGHTLY_WARNING: "1",
   };
   if (input.tipWei !== undefined) env.SPAR_TIP_WEI = input.tipWei.toString();
@@ -158,6 +184,8 @@ async function runOnce(input: HarnessInput, onLine?: (line: string) => void): Pr
     });
   });
 
+  if (poll) clearInterval(poll);
+  drain();
   let parsed: HarnessOutput;
   try {
     parsed = JSON.parse(readFileSync(out, "utf8"));
@@ -166,6 +194,7 @@ async function runOnce(input: HarnessInput, onLine?: (line: string) => void): Pr
     throw new Error(`harness produced no output (exit ${code}):\n${redact(tail)}`);
   } finally {
     rmSync(out, { force: true });
+    rmSync(live, { force: true });
   }
   return parsed;
 }

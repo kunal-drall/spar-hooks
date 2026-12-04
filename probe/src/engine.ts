@@ -4,8 +4,8 @@ import type { PoolRef, ProbeStep, Report, Run } from "../../specs/report.ts";
 import { ENGINE_VERSION, getChain, type ChainConfig } from "./config.ts";
 import { decodeDecimals, decodeSymbol } from "./errors.ts";
 import { flagNames, hookFlags } from "./flags.ts";
-import { grade, pct } from "./grade.ts";
-import { redact, runHarness, type HarnessOutput } from "./harness.ts";
+import { grade, pct, toRun } from "./grade.ts";
+import { redact, runHarness, type HarnessOutput, type HarnessRun } from "./harness.ts";
 import { pickTrade, resolvePool, rpcClient } from "./resolve.ts";
 import { localRegistry, postSigned, signReport } from "./sign.ts";
 import { checkVerified, codeFacts } from "./static.ts";
@@ -81,12 +81,38 @@ export async function probe(req: ProbeRequest, emit: (e: ProbeEvent) => void = (
   let otherPools = 0;
   let verifiedP: Promise<{ verified: boolean | null; by?: string }>;
 
+  // Runs stream out of the harness as they complete; emit them and advance the steps live.
+  const emitted = new Set<string>();
+  let liveQuote: HarnessRun | undefined;
+  let liveSellQuote: HarnessRun | undefined;
+  let variantCount = 0;
+  const onRun = (r: HarnessRun) => {
+    if (r.name === "quote") liveQuote = r;
+    if (r.name === "round_trip:sell_quote") liveSellQuote = r;
+    const run = toRun(r, liveQuote, liveSellQuote);
+    if (r.name === "quote") step("quote", "running");
+    if (r.name === "trade") step("trade", "running");
+    emit({ type: "run", run });
+    emitted.add(r.name);
+    if (r.name === "quote") step("quote", r.ok ? "done" : "error", r.ok ? `Quoted ${r.amountOut} out for ${r.amountIn} in` : `Quote reverted: ${run.revertReason}`);
+    else if (r.name === "trade") {
+      step("trade", r.ok ? "done" : "error", r.ok ? `Got ${r.amountOut}${run.gapBps != null ? ` (gap ${run.gapBps} bps)` : ""}` : `Trade reverted: ${run.revertReason}`);
+      step("variants", "running");
+    } else if (r.name.startsWith("trade:")) {
+      variantCount++;
+      step("variants", "running", `${variantCount} variants so far`);
+    } else if (r.name === "round_trip:buy") {
+      step("variants", "done", `${variantCount} variants`);
+      step("round_trip", "running");
+    }
+  };
+
   if (req.localHook) {
     chain = { ...getChain(31337), name: "Local (in-memory)", local: true, mainnet: false };
     step("resolve", "done", `In-memory pool for bait ${req.localHook}`);
     step("fork", "running", "Deploying a fresh PoolManager, V4Quoter and the bait hook");
     verifiedP = Promise.resolve({ verified: null, by: "In-memory chain: no public verifier" });
-    h = await runHarness({ mode: "local", localHook: req.localHook, amountIn: req.amountIn, tipWei: chain.tipWei });
+    h = await runHarness({ mode: "local", localHook: req.localHook, amountIn: req.amountIn, tipWei: chain.tipWei }, undefined, onRun);
     step("flags", "done", flagNames(hookFlags(h.hook)).join(", "));
   } else {
     if (!req.hook) throw new Error("hook is required");
@@ -130,7 +156,7 @@ export async function probe(req: ProbeRequest, emit: (e: ProbeEvent) => void = (
         amountIn,
         tipWei: chain.tipWei,
         zeroForOne,
-      });
+      }, undefined, onRun);
     } catch (e: any) {
       step("fork", "error", redact(String(e?.message ?? e)).split("\n")[0]);
       throw e;
@@ -151,28 +177,23 @@ export async function probe(req: ProbeRequest, emit: (e: ProbeEvent) => void = (
     [facts.proxy.kind ? `upgradeable (${facts.proxy.kind})` : "not upgradeable", verified.verified === true ? `verified (${verified.by})` : verified.verified === false ? "no verified source" : "source not checked"].join(", "),
   );
 
-  // Replay the harness runs as live events (they all ran inside one forge process).
+  // Emit any run the live stream missed, then settle each phase with its graded detail.
   const delay = req.replayDelayMs ?? 0;
+  for (const r of g.runs) {
+    if (emitted.has(r.name)) continue;
+    if (delay) await sleep(Math.min(delay, 80));
+    emit({ type: "run", run: r });
+  }
   const runsByName = new Map(g.runs.map((r) => [r.name, r]));
-  const phase = async (id: ProbeStep["id"], names: (n: string) => boolean, detail: string, failed = false) => {
-    step(id, "running");
-    if (delay) await sleep(delay);
-    for (const r of g.runs.filter((x) => names(x.name))) emit({ type: "run", run: r });
-    step(id, failed ? "error" : "done", detail);
-  };
   const quote = runsByName.get("quote");
   const trade = runsByName.get("trade");
-  await phase("quote", (n) => n === "quote", quote?.reverted ? `Quote reverted: ${quote.revertReason}` : `Quoted ${quote?.amountOut} out for ${quote?.amountIn} in`);
-  await phase(
-    "trade",
-    (n) => n === "trade",
-    trade?.reverted ? `Trade reverted: ${trade.revertReason}` : `Got ${trade?.amountOut}${trade?.gapBps != null ? ` (gap ${trade.gapBps} bps)` : ""}`,
-  );
+  step("quote", quote?.reverted ? "error" : "done", quote?.reverted ? `Quote reverted: ${quote.revertReason}` : `Quoted ${quote?.amountOut} out for ${quote?.amountIn} in`);
+  step("trade", trade?.reverted ? "error" : "done", trade?.reverted ? `Trade reverted: ${trade.revertReason}` : `Got ${trade?.amountOut}${trade?.gapBps != null ? ` (gap ${trade.gapBps} bps)` : ""}`);
   const variants = g.runs.filter((r) => r.name.startsWith("trade:"));
-  const loud = g.checks.filter((c) => c.id.startsWith("env_") && (c.status === "fail" || c.status === "warn"));
-  await phase("variants", (n) => n.startsWith("trade:"), `${variants.length} variants${loud.length ? `; ${loud.map((c) => c.title).join("; ")}` : ", no change"}`);
+  const loud = g.checks.filter((c) => (c.id.startsWith("env_") || c.id === "quote_vs_trade") && (c.status === "fail" || c.status === "warn"));
+  step("variants", "done", `${variants.length} variants${loud.length ? `; ${loud.map((c) => c.title).join("; ")}` : ", no change"}`);
   const rt = g.checks.find((c) => c.id === "round_trip")!;
-  await phase("round_trip", (n) => n.startsWith("round_trip:"), rt.title, rt.status === "fail");
+  step("round_trip", rt.status === "skip" ? "skip" : rt.status === "fail" ? "error" : "done", rt.title);
   const lp = g.checks.find((c) => c.id === "lp_exit")!;
   step("lp_exit", "running");
   if (delay) await sleep(delay);
