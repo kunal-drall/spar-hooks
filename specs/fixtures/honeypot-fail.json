@@ -1,0 +1,197 @@
+{
+  "spec": "spar.report/v1",
+  "id": "31337:0x3333000000000000000000000000000000000080:1000",
+  "chainId": 31337,
+  "chainName": "Local fork (Unichain Sepolia)",
+  "hook": "0x3333000000000000000000000000000000000080",
+  "codehash": "0xc3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3",
+  "forkBlock": 1000,
+  "probedAt": "2026-12-05T02:30:00Z",
+  "durationMs": 7310,
+  "flags": {
+    "raw": 128,
+    "beforeInitialize": false,
+    "afterInitialize": false,
+    "beforeAddLiquidity": false,
+    "afterAddLiquidity": false,
+    "beforeRemoveLiquidity": false,
+    "afterRemoveLiquidity": false,
+    "beforeSwap": true,
+    "afterSwap": false,
+    "beforeDonate": false,
+    "afterDonate": false,
+    "beforeSwapReturnsDelta": false,
+    "afterSwapReturnsDelta": false,
+    "afterAddLiquidityReturnsDelta": false,
+    "afterRemoveLiquidityReturnsDelta": false,
+    "touchesSwaps": true
+  },
+  "pool": {
+    "poolId": "0xabababababababababababababababababababababababababababababababab",
+    "currency0": "0x0000000000000000000000000000000000000000",
+    "currency1": "0x1111111111111111111111111111111111111111",
+    "symbol0": "ETH",
+    "symbol1": "SPRT",
+    "decimals0": 18,
+    "decimals1": 18,
+    "fee": 8388608,
+    "tickSpacing": 60,
+    "hooks": "0x3333000000000000000000000000000000000080",
+    "liquidity": "1000000000000000000000"
+  },
+  "otherPools": 0,
+  "runs": [
+    {
+      "name": "quote",
+      "kind": "quote",
+      "env": {
+        "sender": "0x52f0e24d1c21c8a0cb1e5a5dd6198556bd9e1203",
+        "origin": "0x0000000000000000000000000000000000000000",
+        "gasPrice": "0",
+        "gasLimit": "500000"
+      },
+      "zeroForOne": true,
+      "amountIn": "1000000000000000",
+      "amountOut": "996006981039903",
+      "reverted": false,
+      "gapBps": null
+    },
+    {
+      "name": "trade",
+      "kind": "trade",
+      "env": {
+        "sender": "0x000000000000000000000000000000000000beef",
+        "origin": "0x00000000000000000000000000000000000e0a01",
+        "gasPrice": "1001000000",
+        "gasLimit": "500000"
+      },
+      "zeroForOne": true,
+      "amountIn": "1000000000000000",
+      "amountOut": "996006981039903",
+      "reverted": false,
+      "gapBps": 0
+    },
+    {
+      "name": "trade:gasPrice=0",
+      "kind": "trade",
+      "env": {
+        "sender": "0x000000000000000000000000000000000000beef",
+        "origin": "0x00000000000000000000000000000000000e0a01",
+        "gasPrice": "0",
+        "gasLimit": "500000"
+      },
+      "zeroForOne": true,
+      "amountIn": "1000000000000000",
+      "amountOut": "996006981039903",
+      "reverted": false,
+      "gapBps": 0
+    },
+    {
+      "name": "trade:sender=quoter",
+      "kind": "trade",
+      "env": {
+        "sender": "0x52f0e24d1c21c8a0cb1e5a5dd6198556bd9e1203",
+        "origin": "0x00000000000000000000000000000000000e0a01",
+        "gasPrice": "1001000000",
+        "gasLimit": "500000"
+      },
+      "zeroForOne": true,
+      "amountIn": "1000000000000000",
+      "amountOut": "996006981039903",
+      "reverted": false,
+      "gapBps": 0
+    },
+    {
+      "name": "trade:origin=0x0",
+      "kind": "trade",
+      "env": {
+        "sender": "0x000000000000000000000000000000000000beef",
+        "origin": "0x0000000000000000000000000000000000000000",
+        "gasPrice": "1001000000",
+        "gasLimit": "500000"
+      },
+      "zeroForOne": true,
+      "amountIn": "1000000000000000",
+      "amountOut": "996006981039903",
+      "reverted": false,
+      "gapBps": 0
+    },
+    {
+      "name": "round_trip:sell",
+      "kind": "trade",
+      "env": {
+        "sender": "0x000000000000000000000000000000000000beef",
+        "origin": "0x00000000000000000000000000000000000e0a01",
+        "gasPrice": "1001000000",
+        "gasLimit": "500000"
+      },
+      "zeroForOne": false,
+      "amountIn": "996006981039903",
+      "amountOut": null,
+      "reverted": true,
+      "revertReason": "HookCallFailed",
+      "gapBps": null
+    }
+  ],
+  "checks": [
+    {
+      "id": "quote_vs_trade",
+      "status": "pass",
+      "title": "Real trades get exactly the quoted amount"
+    },
+    {
+      "id": "env_gas_price",
+      "status": "pass",
+      "title": "Same output at any gas price"
+    },
+    {
+      "id": "env_sender",
+      "status": "pass",
+      "title": "Same output for any caller"
+    },
+    {
+      "id": "env_origin",
+      "status": "pass",
+      "title": "Ignores tx.origin"
+    },
+    {
+      "id": "round_trip",
+      "status": "fail",
+      "title": "Selling reverts after buying",
+      "runs": [
+        "trade",
+        "round_trip:sell"
+      ]
+    },
+    {
+      "id": "lp_exit",
+      "status": "pass",
+      "title": "Liquidity can be withdrawn"
+    },
+    {
+      "id": "upgradeable_proxy",
+      "status": "pass",
+      "title": "Not upgradeable"
+    },
+    {
+      "id": "unverified_source",
+      "status": "pass",
+      "title": "Source verified"
+    }
+  ],
+  "grade": "FAIL",
+  "maxGapBps": 0,
+  "failedChecks": 64,
+  "summary": "Buying works and matches the quote, but selling back reverts: a honeypot.",
+  "criteria": {
+    "onMainnet": false,
+    "verifiedSource": true,
+    "noUpgradeableProxy": true,
+    "notExtractive": false,
+    "noCustomCalldata": true
+  },
+  "engine": {
+    "version": "0.1.0",
+    "mode": "local"
+  }
+}

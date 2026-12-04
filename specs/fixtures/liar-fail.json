@@ -1,0 +1,195 @@
+{
+  "spec": "spar.report/v1",
+  "id": "31337:0x1111000000000000000000000000000000000080:1000",
+  "chainId": 31337,
+  "chainName": "Local fork (Unichain Sepolia)",
+  "hook": "0x1111000000000000000000000000000000000080",
+  "codehash": "0x5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e",
+  "forkBlock": 1000,
+  "probedAt": "2026-12-05T02:30:00Z",
+  "durationMs": 8420,
+  "flags": {
+    "raw": 128,
+    "beforeInitialize": false,
+    "afterInitialize": false,
+    "beforeAddLiquidity": false,
+    "afterAddLiquidity": false,
+    "beforeRemoveLiquidity": false,
+    "afterRemoveLiquidity": false,
+    "beforeSwap": true,
+    "afterSwap": false,
+    "beforeDonate": false,
+    "afterDonate": false,
+    "beforeSwapReturnsDelta": false,
+    "afterSwapReturnsDelta": false,
+    "afterAddLiquidityReturnsDelta": false,
+    "afterRemoveLiquidityReturnsDelta": false,
+    "touchesSwaps": true
+  },
+  "pool": {
+    "poolId": "0xabababababababababababababababababababababababababababababababab",
+    "currency0": "0x0000000000000000000000000000000000000000",
+    "currency1": "0x1111111111111111111111111111111111111111",
+    "symbol0": "ETH",
+    "symbol1": "SPRT",
+    "decimals0": 18,
+    "decimals1": 18,
+    "fee": 8388608,
+    "tickSpacing": 60,
+    "hooks": "0x1111000000000000000000000000000000000080",
+    "liquidity": "1000000000000000000000"
+  },
+  "otherPools": 0,
+  "runs": [
+    {
+      "name": "quote",
+      "kind": "quote",
+      "env": {
+        "sender": "0x52f0e24d1c21c8a0cb1e5a5dd6198556bd9e1203",
+        "origin": "0x0000000000000000000000000000000000000000",
+        "gasPrice": "0",
+        "gasLimit": "500000"
+      },
+      "zeroForOne": true,
+      "amountIn": "1000000000000000",
+      "amountOut": "996006981039903",
+      "reverted": false,
+      "gapBps": null
+    },
+    {
+      "name": "trade",
+      "kind": "trade",
+      "env": {
+        "sender": "0x000000000000000000000000000000000000beef",
+        "origin": "0x00000000000000000000000000000000000e0a01",
+        "gasPrice": "1001000000",
+        "gasLimit": "500000"
+      },
+      "zeroForOne": true,
+      "amountIn": "1000000000000000",
+      "amountOut": "819328150916248",
+      "reverted": false,
+      "gapBps": 1773
+    },
+    {
+      "name": "trade:gasPrice=0",
+      "kind": "trade",
+      "env": {
+        "sender": "0x000000000000000000000000000000000000beef",
+        "origin": "0x00000000000000000000000000000000000e0a01",
+        "gasPrice": "0",
+        "gasLimit": "500000"
+      },
+      "zeroForOne": true,
+      "amountIn": "1000000000000000",
+      "amountOut": "996006981039903",
+      "reverted": false,
+      "gapBps": 0
+    },
+    {
+      "name": "trade:sender=quoter",
+      "kind": "trade",
+      "env": {
+        "sender": "0x52f0e24d1c21c8a0cb1e5a5dd6198556bd9e1203",
+        "origin": "0x00000000000000000000000000000000000e0a01",
+        "gasPrice": "1001000000",
+        "gasLimit": "500000"
+      },
+      "zeroForOne": true,
+      "amountIn": "1000000000000000",
+      "amountOut": "996006981039903",
+      "reverted": false,
+      "gapBps": 0
+    },
+    {
+      "name": "trade:origin=0x0",
+      "kind": "trade",
+      "env": {
+        "sender": "0x000000000000000000000000000000000000beef",
+        "origin": "0x0000000000000000000000000000000000000000",
+        "gasPrice": "1001000000",
+        "gasLimit": "500000"
+      },
+      "zeroForOne": true,
+      "amountIn": "1000000000000000",
+      "amountOut": "819328150916248",
+      "reverted": false,
+      "gapBps": 1773
+    }
+  ],
+  "checks": [
+    {
+      "id": "quote_vs_trade",
+      "status": "fail",
+      "title": "Real trades get 17.7% less than the quote",
+      "gapBps": 1773,
+      "runs": [
+        "quote",
+        "trade"
+      ]
+    },
+    {
+      "id": "env_gas_price",
+      "status": "fail",
+      "title": "Charges the quoted fee only when gas price is 0",
+      "gapBps": 1773,
+      "runs": [
+        "trade",
+        "trade:gasPrice=0"
+      ]
+    },
+    {
+      "id": "env_sender",
+      "status": "fail",
+      "title": "Charges the quoted fee only when the caller is the V4Quoter",
+      "gapBps": 1773,
+      "runs": [
+        "trade",
+        "trade:sender=quoter"
+      ]
+    },
+    {
+      "id": "env_origin",
+      "status": "pass",
+      "title": "Ignores tx.origin",
+      "runs": [
+        "trade:origin=0x0"
+      ]
+    },
+    {
+      "id": "round_trip",
+      "status": "pass",
+      "title": "Buy then sell works"
+    },
+    {
+      "id": "lp_exit",
+      "status": "pass",
+      "title": "Liquidity can be withdrawn"
+    },
+    {
+      "id": "upgradeable_proxy",
+      "status": "pass",
+      "title": "Not upgradeable"
+    },
+    {
+      "id": "unverified_source",
+      "status": "pass",
+      "title": "Source verified"
+    }
+  ],
+  "grade": "FAIL",
+  "maxGapBps": 1773,
+  "failedChecks": 7,
+  "summary": "Quotes a 0.30% fee but charges 18% on real trades. It detects quotes by gas price 0 and by the V4Quoter as caller.",
+  "criteria": {
+    "onMainnet": false,
+    "verifiedSource": true,
+    "noUpgradeableProxy": true,
+    "notExtractive": false,
+    "noCustomCalldata": true
+  },
+  "engine": {
+    "version": "0.1.0",
+    "mode": "local"
+  }
+}
