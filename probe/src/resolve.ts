@@ -47,6 +47,17 @@ export function rpcClient(url: string): PublicClient {
   return c;
 }
 
+/** Short-fuse client for optional pre-checks: a slow answer is worth less than moving on. */
+export function fastClient(url: string): PublicClient {
+  const k = `fast:${url}`;
+  let c = clients.get(k);
+  if (!c) {
+    c = createPublicClient({ cacheTime: 0, transport: http(url, { retryCount: 1, retryDelay: 500, timeout: 10_000 }) }) as PublicClient;
+    clients.set(k, c);
+  }
+  return c;
+}
+
 export function poolIdOf(k: PoolKeyInput): Hex {
   return keccak256(
     encodeAbiParameters(
@@ -387,7 +398,7 @@ const BASE_ASSETS = new Set(["ETH", "WETH", "USDC", "USDT", "USDT0", "DAI", "USD
 
 export async function quoteOnChain(chain: ChainConfig, key: PoolKeyInput, zeroForOne: boolean, amount: bigint, blockNumber?: bigint): Promise<bigint | null> {
   try {
-    const { result } = await rpcClient(chain.forkRpc).simulateContract({
+    const { result } = await fastClient(chain.forkRpc).simulateContract({
       address: chain.quoter,
       abi: QUOTER_ABI,
       functionName: "quoteExactInputSingle",
@@ -417,6 +428,7 @@ export async function pickTrade(
   const price = sp * sp;
   let fallback: { zeroForOne: boolean; amountIn: bigint; quoted: bigint | null } | null = null;
   let quotedAny: { zeroForOne: boolean; amountIn: bigint; quoted: bigint | null } | null = null;
+  const deadline = Date.now() + 40_000;
   for (const z of dirs) {
     const amt = chooseAmountIn({
       zeroForOne: z,
@@ -429,6 +441,7 @@ export async function pickTrade(
     // Custom-curve hooks show no StateView liquidity, so the first guess can be far off: search down and up.
     for (const a of [amt, amt / 100n, amt * 100n, amt / 10_000n, amt * 10_000n]) {
       if (a < 1000n) continue;
+      if (Date.now() > deadline) break;
       const q = await quoteOnChain(chain, pool.key, z, a, blockNumber);
       if (q === null || q === 0n) continue;
       if (!quotedAny) quotedAny = { zeroForOne: z, amountIn: a, quoted: q };

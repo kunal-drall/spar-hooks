@@ -138,11 +138,13 @@ export async function probe(req: ProbeRequest, emit: (e: ProbeEvent) => void = (
     const meta = await tokenMeta(chain, pool.key.currency0, pool.key.currency1);
     let zeroForOne = req.zeroForOne ?? true;
     let amountIn = req.amountIn;
+    let expectedOut: bigint | undefined;
     if (amountIn === undefined) {
       step("resolve", "done", `Pool ${short(pool.poolId)} ${meta.symbol0 ?? "?"}/${meta.symbol1 ?? "?"}; sizing the probe trade`);
       const pick = await pickTrade(chain, pool, meta, chain.local ? undefined : forkBlock);
       if (req.zeroForOne === undefined) zeroForOne = pick.zeroForOne;
       amountIn = pick.amountIn;
+      expectedOut = pick.quoted ?? undefined;
     }
     const disguise = newDisguise();
     step("fork", "running", `Forking ${chain.name} at block ${forkBlock}`);
@@ -160,7 +162,7 @@ export async function probe(req: ProbeRequest, emit: (e: ProbeEvent) => void = (
         blockTime: chain.blockTime,
         zeroForOne,
         disguise,
-        prepare: () => warmFork(chain, forkBlock, pool.key, zeroForOne, amountIn!, (m) => step("fork", "running", m), disguise),
+        prepare: () => warmFork(chain, forkBlock, pool.key, zeroForOne, amountIn!, (m) => step("fork", "running", m), disguise, expectedOut),
       }, undefined, onRun);
     } catch (e: any) {
       step("fork", "error", redact(String(e?.message ?? e)).split("\n")[0]);

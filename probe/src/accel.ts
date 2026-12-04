@@ -19,7 +19,7 @@ import {
 import { privateKeyToAccount } from "viem/accounts";
 import type { ChainConfig } from "./config.ts";
 import type { PoolKeyInput } from "./harness.ts";
-import { poolIdOf, rpcClient } from "./resolve.ts";
+import { fastClient, poolIdOf } from "./resolve.ts";
 
 const PORT = Number(process.env.SPAR_ACCEL_PORT ?? 8546);
 const URL_LOCAL = `http://127.0.0.1:${PORT}`;
@@ -117,7 +117,7 @@ async function ensureAnvil(rpc: string, block: bigint): Promise<PublicClient> {
     await local.request({ method: "anvil_reset" as any, params: [{ forking: { jsonRpcUrl: rpc, blockNumber: Number(block) } }] as any });
     return local;
   }
-  anvil = spawn("anvil", ["--port", String(PORT), "--fork-url", rpc, "--fork-block-number", block.toString(), "--silent", "--fork-retry-backoff", "1000", "--retries", "5"], {
+  anvil = spawn("anvil", ["--port", String(PORT), "--fork-url", rpc, "--fork-block-number", block.toString(), "--silent", "--fork-retry-backoff", "1500", "--retries", "10", "--compute-units-per-second", "250"], {
     stdio: "ignore",
   });
   anvil.unref(); // don't keep a CLI run alive; the exit hook below stops it
@@ -159,11 +159,13 @@ export async function warmFork(
   amountIn: bigint,
   log?: (msg: string) => void,
   disguise?: { trader: Hex; router: Hex },
+  /** Amount for the reverse-direction quote (what the buy returns), in the other token's units. */
+  reverseAmount?: bigint,
 ): Promise<string | null> {
   if (!accelEnabled() || chain.local) return null;
   const t0 = Date.now();
   try {
-    const up = rpcClient(chain.forkRpc);
+    const up = fastClient(chain.forkRpc);
     const at = `0x${block.toString(16)}`;
     type AL = { address: Hex; storageKeys: Hex[] }[];
     const accessList = (call: { to: Hex; data: Hex; from?: Hex; gas?: Hex }): Promise<AL> =>
@@ -176,15 +178,22 @@ export async function warmFork(
     const holders = [...HARNESS_ACCOUNTS.slice(1, 4), ...extra, chain.quoter, chain.poolManager];
     const tokens = [key.currency0, key.currency1].filter((t) => BigInt(t) !== 0n);
     const calls: { to: Hex; data: Hex; from?: Hex }[] = [
-      // The quote in both directions (the round trip sells back).
-      ...[zeroForOne, !zeroForOne].map((z) => ({
-        to: chain.quoter,
-        data: encodeFunctionData({
-          abi: QUOTER_ABI,
-          functionName: "quoteExactInputSingle",
-          args: [{ poolKey: key, zeroForOne: z, exactAmount: amountIn, hookData: "0x" }],
-        }),
-      })),
+      // The quote in both directions (the round trip sells back what the buy returns).
+      ...(
+        [
+          [zeroForOne, amountIn],
+          [!zeroForOne, reverseAmount ?? 0n],
+        ] as [boolean, bigint][]
+      )
+        .filter(([, a]) => a > 0n)
+        .map(([z, a]) => ({
+          to: chain.quoter,
+          data: encodeFunctionData({
+            abi: QUOTER_ABI,
+            functionName: "quoteExactInputSingle",
+            args: [{ poolKey: key, zeroForOne: z, exactAmount: a, hookData: "0x" }],
+          }),
+        })),
       // Token balance slots of every holder the harness funds or measures (layout-agnostic: ask the node).
       ...tokens.flatMap((t) => holders.map((h) => ({ to: t, data: encodeFunctionData({ abi: ERC20_ABI, functionName: "balanceOf", args: [h] }) }))),
       // Token metadata the report reads, and the transfer path settlement takes (from the PoolManager, which holds balance).
@@ -225,8 +234,16 @@ export async function warmFork(
       }
 
     const acctList = [...accounts] as Hex[];
-    await pool(acctList, 16, (a) => Promise.all([c.getCode({ address: a }), c.getBalance({ address: a }), c.getTransactionCount({ address: a })]));
-    await pool(slots, 16, ([a, s]) => c.getStorageAt({ address: a, slot: s }));
+    // Stay polite to public RPCs: at most 400 slots per probe; forge fetches anything else lazily.
+    slots.splice(400);
+    // Prefetch is an optimisation: give it 25 s, then let forge fetch whatever is still missing.
+    await Promise.race([
+      (async () => {
+        await pool(acctList, 8, (a) => Promise.all([c.getCode({ address: a }), c.getBalance({ address: a }), c.getTransactionCount({ address: a })]));
+        await pool(slots, 8, ([a, s]) => c.getStorageAt({ address: a, slot: s }));
+      })(),
+      new Promise((r) => setTimeout(r, 25_000)),
+    ]);
     log?.(`warm fork: ${acctList.length} accounts, ${slots.length} slots prefetched in ${((Date.now() - t0) / 1000).toFixed(1)}s`);
     return URL_LOCAL;
   } catch (e: any) {

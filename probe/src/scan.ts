@@ -92,7 +92,10 @@ export async function scan(opts: { chain: string; from: string; limit?: number; 
     if (prev[key]?.grade) continue;
     const t0 = Date.now();
     try {
-      const r = await probe({ chainId: chain.chainId, hook: t.hook, poolId: t.poolId, rpc: opts.rpc, post: false });
+      const r = await Promise.race([
+        probe({ chainId: chain.chainId, hook: t.hook, poolId: t.poolId, rpc: opts.rpc, post: false }),
+        new Promise<never>((_, rej) => setTimeout(() => rej(new Error("probe timed out after 300s")), 300_000)),
+      ]);
       prev[key] = {
         hook: t.hook,
         grade: r.grade,
@@ -109,6 +112,7 @@ export async function scan(opts: { chain: string; from: string; limit?: number; 
     }
     writeFileSync(resultsPath, JSON.stringify(prev, null, 1));
     writeStats(chain.chainId, Object.values(prev));
+    await new Promise((r) => setTimeout(r, 3000)); // breathing room for public RPC rate limits
   }
   writeStats(chain.chainId, Object.values(prev));
   const a = aggregate(chain.chainId, Object.values(prev));
