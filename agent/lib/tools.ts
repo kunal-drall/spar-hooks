@@ -2,7 +2,7 @@
 // Output is compact on purpose: an agent needs a decision and the one line of evidence, not the whole report.
 import type { Chain, PublicClient, Transport } from "viem";
 import type { Check, Grade, Hex, Report } from "../../specs/report.ts";
-import { onchainPreflight } from "./chain.ts";
+import { onchainHop, type OnchainHop } from "./chain.ts";
 import { EngineClient, EngineError, normalizeGrade, type PoolKeyJson, type PreflightHopOut } from "./engine.ts";
 import { decodeFlags, flagNames, isZeroAddress, needsVerdict } from "./flags.ts";
 
@@ -162,6 +162,8 @@ export interface RouteHopVerdict {
   /** The GuardedSwap error this hop would revert with. */
   refusal: "HookNotCleared" | "HookCodeChanged" | null;
   reason: string | null;
+  /** Grade stored in the chain's VerdictRegistry ("NONE" if never posted), when an on-chain check ran. */
+  onchainGrade?: string;
   maxGapBps?: number;
   summary?: string;
   reportUrl?: string;
@@ -193,13 +195,30 @@ export async function preflightRoute(
   let engineHops: PreflightHopOut[] | null = null;
   let engineError: string | null = null;
   const reports = new Map<string, CompactVerdict>();
-  try {
+  const chainHops: Array<OnchainHop | null> = hops.map(() => null);
+  const gather = async () => {
     engineHops = (await engine.preflight(chainId, hops)).hops;
-    // Probe any swap-touching hook Spar has never seen, then ask again.
-    const missing = [...new Set(engineHops.filter((h) => h.needsVerdict && h.grade === null).map((h) => h.hook.toLowerCase()))];
-    if (probeMissing && missing.length) {
-      for (const hook of missing) {
-        opts.onProgress?.(`probing unverified hook ${hook}`);
+    if (opts.onchain) {
+      const oc = opts.onchain;
+      await Promise.all(hops.map(async (h, i) => (chainHops[i] = await onchainHop(oc, chainId, h, allowWarn).catch(() => null))));
+    }
+  };
+  try {
+    await gather();
+    // Probe swap-touching hooks that Spar has never seen, that have no verdict on this chain's registry yet,
+    // or whose code changed since their verdict. The engine posts the new verdict on-chain, so ask again after.
+    const toProbe = new Set<string>();
+    hops.forEach((h, i) => {
+      const eh = engineHops![i];
+      const ch = chainHops[i];
+      if (!eh?.needsVerdict) return;
+      if (eh.grade === null || (ch && !ch.ok && (ch.verdictGrade === "NONE" || ch.reason === "HookCodeChanged"))) {
+        toProbe.add(h.poolKey.hooks.toLowerCase());
+      }
+    });
+    if (probeMissing && toProbe.size) {
+      for (const hook of toProbe) {
+        opts.onProgress?.(`spar_check_hook ${hook}`);
         try {
           const v = await checkHook(engine, { chainId, hook: hook as Hex });
           if ("grade" in v) reports.set(hook, v);
@@ -207,9 +226,9 @@ export async function preflightRoute(
           opts.onProgress?.(`probe of ${hook} failed: ${(e as Error).message}`);
         }
       }
-      engineHops = (await engine.preflight(chainId, hops)).hops;
+      await gather();
     }
-    for (const h of engineHops) {
+    for (const h of engineHops ?? ([] as PreflightHopOut[])) {
       const key = h.hook.toLowerCase();
       if (h.grade && !reports.has(key)) {
         const r = await engine.report(chainId, h.hook).catch(() => null);
@@ -258,18 +277,26 @@ export async function preflightRoute(
 
   let onchain: RouteVerdict["onchain"];
   if (opts.onchain) {
-    try {
-      const r = await onchainPreflight(opts.onchain.publicClient, opts.onchain.guardedSwap, hops, allowWarn);
-      onchain = { checked: true, ok: r.ok, badHop: r.badHop, reason: r.reason, guardedSwap: opts.onchain.guardedSwap };
-      if (!r.ok && r.badHop !== null && out[r.badHop] && !out[r.badHop].guardedSwapWouldRefuse) {
-        // The chain is the source of truth for what GuardedSwap refuses.
-        out[r.badHop].guardedSwapWouldRefuse = true;
-        out[r.badHop].cleared = false;
-        out[r.badHop].refusal = (r.reason as RouteHopVerdict["refusal"]) ?? "HookNotCleared";
-        out[r.badHop].reason = `GuardedSwap.preflight on-chain refuses this hop (${r.reason})`;
-      }
-    } catch (e) {
-      onchain = { checked: false, error: (e as Error).message, guardedSwap: opts.onchain.guardedSwap };
+    const checked = chainHops.filter((c): c is OnchainHop => c !== null);
+    if (checked.length === hops.length) {
+      const bad = chainHops.findIndex((c) => c && !c.ok);
+      onchain = { checked: true, ok: bad === -1, badHop: bad === -1 ? null : bad, reason: bad === -1 ? null : chainHops[bad]!.reason, guardedSwap: opts.onchain.guardedSwap };
+      chainHops.forEach((c, i) => {
+        if (!c) return;
+        out[i].onchainGrade = c.verdictGrade;
+        if (!c.ok && !out[i].guardedSwapWouldRefuse) {
+          // The chain is the source of truth for what GuardedSwap refuses.
+          out[i].guardedSwapWouldRefuse = true;
+          out[i].cleared = false;
+          out[i].refusal = (c.reason as RouteHopVerdict["refusal"]) ?? "HookNotCleared";
+          out[i].reason =
+            c.verdictGrade === "NONE"
+              ? `no verdict on this chain's VerdictRegistry yet, so GuardedSwap refuses it (${c.reason})`
+              : `GuardedSwap.preflight on-chain refuses this hop (${c.reason}, on-chain grade ${c.verdictGrade})`;
+        }
+      });
+    } else {
+      onchain = { checked: false, error: "could not read GuardedSwap/VerdictRegistry on this RPC", guardedSwap: opts.onchain.guardedSwap };
     }
   }
 

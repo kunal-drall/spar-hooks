@@ -7,6 +7,7 @@
 //   SPAR_ENGINE_URL    Spar engine API (default http://localhost:8787)
 //   SPAR_RPC_URL       RPC of the local demo fork, for the on-chain GuardedSwap.preflight (default http://127.0.0.1:8545)
 //   SPAR_GUARDED_SWAP  GuardedSwap address on that fork (default: read from contracts/deployments/31337.json)
+//   SPAR_ONCHAIN=0     skip the on-chain GuardedSwap cross-check
 //   SPAR_WEB_URL       web app base URL for report links (default http://localhost:5173)
 import "../lib/env.ts";
 import { readFileSync } from "node:fs";
@@ -32,6 +33,7 @@ const chainId = z
 
 /** On-chain GuardedSwap context for chains we have a local RPC for (the demo fork). */
 function onchainContext(forChain: number): OnchainContext | undefined {
+  if (process.env.SPAR_ONCHAIN === "0") return undefined;
   try {
     let guardedSwap = process.env.SPAR_GUARDED_SWAP as Hex | undefined;
     let id = forChain;

@@ -10,13 +10,19 @@ import { createServer, type IncomingMessage, type ServerResponse } from "node:ht
 import { readdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import type { Hex, ProbeJob, ProbeStep, Report } from "../../specs/report.ts";
-import { loadDeployments, REPO_ROOT } from "../lib/deployments.ts";
+import { keccak256, toBytes } from "viem";
+import { verdictRegistryAbi } from "../lib/abis.ts";
+import { assertLocalRpc, clients, DEFAULT_RPC } from "../lib/chain.ts";
+import { loadDeployments, REPO_ROOT, type Deployments } from "../lib/deployments.ts";
 import { decodeFlags, needsVerdict } from "../lib/flags.ts";
 
 const PORT = Number(process.env.PORT ?? 8788);
 const PROBE_MS = Number(process.env.MOCK_PROBE_MS ?? 1500);
 const FIXTURES_DIR = resolve(REPO_ROOT, "specs/fixtures");
 
+const log = (msg: string) => {
+  if (!process.env.MOCK_QUIET) console.error(msg);
+};
 const clone = <T>(x: T): T => JSON.parse(JSON.stringify(x)) as T;
 const keyOf = (chainId: number | string, hook: string) => `${chainId}:${hook.toLowerCase()}`;
 
@@ -38,6 +44,33 @@ function lpTrapFrom(honest: Report): Report {
   return r;
 }
 
+let deployment: Deployments | null = null;
+
+/** Re-aim the liar fixture at a different tell, so each liar's evidence names its own signal. */
+function liarVia(liar: Report, check: "env_origin" | "env_gas_limit"): Report {
+  const r = clone(liar);
+  const run = check === "env_origin" ? "trade:origin=0x0" : "trade:gasLimit=30000000";
+  const title = check === "env_origin" ? "Charges the quoted fee only when tx.origin is 0x0" : "Charges the quoted fee only when the gas limit is very high";
+  r.checks = r.checks
+    .filter((c) => c.id !== "env_origin")
+    .map((c) => (c.id === "env_gas_price" || c.id === "env_sender" ? { ...c, status: "pass" as const, title: c.id === "env_sender" ? "Same output for any caller" : "Same output at any gas price", gapBps: 0 } : c));
+  r.checks.splice(1, 0, { id: check, status: "fail", title, gapBps: 1773, runs: ["trade", run] });
+  r.failedChecks = 1 | (1 << (check === "env_origin" ? 3 : 5));
+  r.summary = `Quotes a 0.30% fee but charges 18% on real trades. It detects quotes by ${check === "env_origin" ? "an empty tx.origin" : "a very high gas limit"}.`;
+  return r;
+}
+
+/** A priority-fee ("MEV tax") hook: not a lie, but routers should know. */
+function mevTaxFrom(honest: Report): Report {
+  const r = clone(honest);
+  r.grade = "WARN";
+  r.maxGapBps = 10;
+  r.failedChecks = 1 << 1;
+  r.checks = r.checks.map((c) => (c.id === "env_gas_price" ? { ...c, status: "warn", title: "Fee rises smoothly with the priority fee (may be an MEV tax)", gapBps: 10, runs: ["trade", "trade:gasPrice=0"] } : c));
+  r.summary = "Charges 0.30% plus up to 0.90% that scales with the priority fee: an MEV-tax shape, not a quote lie.";
+  return r;
+}
+
 export function buildReports(): Map<string, Report> {
   const fx = loadFixtures();
   const reports = new Map<string, Report>();
@@ -48,18 +81,23 @@ export function buildReports(): Map<string, Report> {
   try {
     dep = loadDeployments(31337);
   } catch (e) {
-    console.error(`[mock-engine] could not read deployments: ${(e as Error).message}`);
+    log(`[mock-engine] could not read deployments: ${(e as Error).message}`);
   }
   if (!dep) return reports;
+  deployment = dep;
   const byRole = (label: string): Report | null => {
+    const liar = fx["liar-fail"], honest = fx["honest-pass"];
     if (/honeypot/i.test(label)) return fx["honeypot-fail"] ?? null;
-    if (/lp.?trap/i.test(label)) return fx["honest-pass"] ? lpTrapFrom(fx["honest-pass"]) : null;
-    if (/liar/i.test(label)) return fx["liar-fail"] ?? null;
-    if (/honest|control|priority/i.test(label)) return fx["honest-pass"] ?? null;
+    if (/lp.?trap/i.test(label)) return honest ? lpTrapFrom(honest) : null;
+    if (/origin.*liar/i.test(label)) return liar ? liarVia(liar, "env_origin") : null;
+    if (/gas.*liar/i.test(label)) return liar ? liarVia(liar, "env_gas_limit") : null;
+    if (/liar/i.test(label)) return liar ?? null;
+    if (/priority/i.test(label)) return honest ? mevTaxFrom(honest) : null;
+    if (/honest|control/i.test(label)) return honest ?? null;
     return null;
   };
   for (const [hook, label] of Object.entries(dep.hookLabels)) {
-    const base = byRole(label);
+    const base = byRole(label) ?? byRole(dep.hookKinds[hook] ?? "");
     if (!base) continue;
     const r = clone(base);
     r.hook = hook as Hex;
@@ -71,7 +109,7 @@ export function buildReports(): Map<string, Report> {
       r.pool = { ...r.pool, ...pool.key, poolId: pool.poolId ?? r.pool.poolId, symbol0: "ETH", symbol1: dep.tokenSymbol };
     }
     reports.set(keyOf(dep.chainId, hook), r);
-    console.error(`[mock-engine] ${label.padEnd(12)} ${hook} -> ${r.grade}`);
+    log(`[mock-engine] ${label.padEnd(12)} ${hook} -> ${r.grade}`);
   }
   return reports;
 }
@@ -97,12 +135,66 @@ interface MockJob {
   startedAt: number;
   report?: Report;
   error?: string;
+  posting?: "pending" | "done" | "skipped";
+}
+
+const GRADE_ENUM = { PASS: 1, WARN: 2, FAIL: 3 } as const;
+
+/**
+ * Like the real engine after a probe: post the verdict to the local VerdictRegistry from the attester account
+ * (anvil accounts are unlocked; local RPC only). Disable with MOCK_POST_VERDICTS=0.
+ */
+async function postVerdict(r: Report): Promise<Report["onchain"] | null> {
+  const dep = deployment;
+  if (process.env.MOCK_POST_VERDICTS === "0" || !dep?.verdictRegistry || r.chainId !== dep.chainId) return null;
+  const rpc = process.env.SPAR_RPC_URL ?? (typeof dep.raw.rpcUrl === "string" ? dep.raw.rpcUrl : DEFAULT_RPC);
+  assertLocalRpc(rpc);
+  const { publicClient, walletClient, chain } = clients(rpc, dep.chainId);
+  const attester = dep.attester ?? (await walletClient.getAddresses())[0];
+  const registry = dep.verdictRegistry;
+  if (!(await publicClient.readContract({ address: registry, abi: verdictRegistryAbi, functionName: "isAttester", args: [attester] }))) {
+    log(`[mock-engine] ${attester} is not an attester on ${registry}; not posting`);
+    return null;
+  }
+  const [code, stored, block] = await Promise.all([
+    publicClient.getCode({ address: r.hook }),
+    publicClient.readContract({ address: registry, abi: verdictRegistryAbi, functionName: "verdictOf", args: [BigInt(r.chainId), r.hook] }),
+    publicClient.getBlockNumber(),
+  ]);
+  if (!code) return null;
+  const now = BigInt(Math.floor(Date.now() / 1000));
+  const hash = await walletClient.writeContract({
+    address: registry,
+    abi: verdictRegistryAbi,
+    functionName: "post",
+    args: [
+      BigInt(r.chainId),
+      r.hook,
+      {
+        grade: GRADE_ENUM[r.grade],
+        maxGapBps: Math.min(r.maxGapBps, 65535),
+        failedChecks: r.failedChecks,
+        probedAt: now > stored.probedAt ? now : stored.probedAt + 1n,
+        forkBlock: block,
+        codehash: keccak256(code),
+        reportHash: keccak256(toBytes(JSON.stringify(r))),
+        attester,
+        reportURI: `http://localhost:${PORT}/v1/reports/${r.chainId}/${r.hook.toLowerCase()}`,
+      },
+    ],
+    account: attester,
+    chain,
+  });
+  const rcpt = await publicClient.waitForTransactionReceipt({ hash });
+  if (rcpt.status !== "success") throw new Error(`verdict post ${hash} reverted`);
+  log(`[mock-engine] posted ${r.grade} for ${r.hook} (tx ${hash.slice(0, 10)}…)`);
+  return { registry, registryChainId: r.chainId, txHash: hash };
 }
 
 function jobView(j: MockJob): ProbeJob {
   const elapsed = Date.now() - j.startedAt;
   const doneSteps = Math.min(STEP_LABELS.length, Math.floor((elapsed / PROBE_MS) * STEP_LABELS.length));
-  const finished = elapsed >= PROBE_MS;
+  const finished = elapsed >= PROBE_MS && j.posting !== "pending";
   const steps: ProbeStep[] = STEP_LABELS.map(([id, label], i) => ({
     id,
     label,
@@ -151,13 +243,25 @@ export function createMockEngine(reports = buildReports()) {
         if (!b.hook || !b.chainId) return send(res, 400, { error: "chainId and hook are required" });
         const r = reports.get(keyOf(b.chainId, b.hook));
         const id = `mock-${++seq}`;
-        jobs.set(id, {
+        const job: MockJob = {
           id,
           chainId: Number(b.chainId),
           hook: b.hook,
           startedAt: Date.now(),
-          ...(r ? { report: r } : { error: `mock engine has no fixture for ${b.hook} on chain ${b.chainId}` }),
-        });
+          ...(r ? { report: r, posting: "pending" as const } : { error: `mock engine has no fixture for ${b.hook} on chain ${b.chainId}` }),
+        };
+        jobs.set(id, job);
+        if (r) {
+          postVerdict(r)
+            .then((onchain) => {
+              if (onchain) job.report = { ...r, onchain };
+              job.posting = onchain ? "done" : "skipped";
+            })
+            .catch((e) => {
+              log(`[mock-engine] verdict post failed: ${(e as Error).message}`);
+              job.posting = "skipped";
+            });
+        }
         return send(res, 202, { id });
       }
 

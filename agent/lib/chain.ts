@@ -70,3 +70,32 @@ export async function onchainVerdict(publicClient: PublicClient<Transport, Chain
   const v = await publicClient.readContract({ address: registry, abi: verdictRegistryAbi, functionName: "verdictOf", args: [BigInt(chainId), hook] });
   return { ...v, gradeName: GRADE_NAMES[v.grade] ?? String(v.grade) };
 }
+
+export interface OnchainHop {
+  ok: boolean;
+  reason: string | null;
+  verdictGrade: string; // grade in the registry for this hook: NONE | PASS | WARN | FAIL
+}
+
+const registryCache = new WeakMap<object, Map<string, Hex>>();
+
+/** One hop, checked the way GuardedSwap will check it at swap time, plus the registry's stored grade. */
+export async function onchainHop(
+  ctx: { publicClient: PublicClient<Transport, Chain>; guardedSwap: Hex },
+  chainId: number,
+  hop: { poolKey: PoolKeyJson; zeroForOne: boolean },
+  allowWarn = false,
+): Promise<OnchainHop> {
+  let byGuard = registryCache.get(ctx.publicClient);
+  if (!byGuard) registryCache.set(ctx.publicClient, (byGuard = new Map()));
+  let registry = byGuard.get(ctx.guardedSwap);
+  if (!registry) {
+    registry = await ctx.publicClient.readContract({ address: ctx.guardedSwap, abi: guardedSwapAbi, functionName: "registry" });
+    byGuard.set(ctx.guardedSwap, registry);
+  }
+  const [pf, v] = await Promise.all([
+    onchainPreflight(ctx.publicClient, ctx.guardedSwap, [hop], allowWarn),
+    onchainVerdict(ctx.publicClient, registry, chainId, hop.poolKey.hooks),
+  ]);
+  return { ok: pf.ok, reason: pf.reason, verdictGrade: v.gradeName };
+}

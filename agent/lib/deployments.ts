@@ -28,8 +28,12 @@ export interface Deployments {
   stateView?: Hex;
   token?: Hex; // SPRT
   tokenSymbol: string;
-  /** hook address (lowercase) -> role label from the file, e.g. "quoteLiar" */
+  /** hook address (lowercase) -> label from the file, e.g. "QuoteLiar" */
   hookLabels: Record<string, string>;
+  /** hook address (lowercase) -> kind from the file ("liar" | "honeypot" | "lptrap" | "honest"), when given */
+  hookKinds: Record<string, string>;
+  /** account allowed to post verdicts on the local registry, when the file names one */
+  attester?: Hex;
   pools: DeployedPool[];
   startBlock?: number;
   raw: Record<string, unknown>;
@@ -95,6 +99,18 @@ export function loadDeployments(chainId = 31337, file?: string): Deployments | n
   }
 
   const pools: DeployedPool[] = [];
+  const hookKinds: Record<string, string> = {};
+  // contracts/script/DeployDemo.s.sol shape: "hooks": [{ name, kind, address, poolId, poolKey }, ...]
+  if (Array.isArray(raw.hooks)) {
+    for (const h of raw.hooks as Array<Record<string, unknown>>) {
+      const key = h && typeof h === "object" ? toPoolKey(h) : null;
+      if (!key) continue;
+      const label = String(h.name ?? h.label ?? key.hooks).replace(/Hook$/, "");
+      pools.push({ label, poolId: (h.poolId ?? h.id) as Hex | undefined, key });
+      hookLabels[key.hooks.toLowerCase()] = label;
+      if (typeof h.kind === "string") hookKinds[key.hooks.toLowerCase()] = h.kind;
+    }
+  }
   const poolsRaw = raw.pools;
   const entries: Array<[string, unknown]> = Array.isArray(poolsRaw)
     ? poolsRaw.map((p, i) => [String((p as Record<string, unknown>)?.name ?? (p as Record<string, unknown>)?.label ?? i), p])
@@ -123,13 +139,15 @@ export function loadDeployments(chainId = 31337, file?: string): Deployments | n
     chainId: Number(raw.chainId ?? chainId),
     poolManager,
     quoter,
-    router: findAddr(flat, /naive_?router/i, /pool_?swap_?test/i, /swap_?router/i, /swaptest/i, /(^|\.)router$/i),
+    router: findAddr(flat, /naive_?router/i, /pool_?swap_?test$/i, /swap_?router/i, /(^|\.)router$/i),
     guardedSwap: findAddr(flat, /guarded_?swap/i, /guard/i),
     verdictRegistry: findAddr(flat, /verdict_?registry/i, /registry/i),
     stateView: findAddr(flat, /state_?view/i),
     token,
     tokenSymbol: typeof raw.tokenSymbol === "string" ? raw.tokenSymbol : "SPRT",
     hookLabels,
+    hookKinds,
+    attester: typeof raw.attester === "string" && isAddress(raw.attester) ? (getAddress(raw.attester) as Hex) : undefined,
     pools,
     startBlock: raw.startBlock !== undefined ? Number(raw.startBlock) : raw.deployBlock !== undefined ? Number(raw.deployBlock) : undefined,
     raw,

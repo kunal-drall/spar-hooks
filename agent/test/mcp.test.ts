@@ -28,7 +28,7 @@ before(async () => {
     new StdioClientTransport({
       command: process.execPath,
       args: ["--import", "tsx", resolve(REPO_ROOT, "agent/mcp/server.ts")],
-      env: { ...process.env, SPAR_ENGINE_URL: `http://127.0.0.1:${port}`, SPAR_GUARDED_SWAP: "", SPAR_DEPLOYMENTS: "/nonexistent" } as Record<string, string>,
+      env: { ...process.env, SPAR_ENGINE_URL: `http://127.0.0.1:${port}`, SPAR_ONCHAIN: "0", SPAR_DEPLOYMENTS: "/nonexistent" } as Record<string, string>,
       stderr: "ignore",
     }),
   );
