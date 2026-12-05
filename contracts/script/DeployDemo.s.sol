@@ -30,6 +30,8 @@ import {PriorityFeeHook} from "../src/bait/PriorityFeeHook.sol";
 ///
 /// Local demo (chain 31337 = anvil fork of Unichain Sepolia):   script/demo-local.sh
 /// Unichain Sepolia (1301): reads PRIVATE_KEY from contracts/.env. Only the team broadcasts there.
+/// On 1301 the attester defaults to the deployer (anvil #1's key is public), and liquidity is divided by
+/// LIQ_DIVISOR (default 1000, about 0.05 ETH in total) so a faucet balance is enough.
 contract DeployDemo is Script {
     // Uniswap v4 on Unichain Sepolia (research/addresses.md). The local demo forks this chain.
     address constant POOL_MANAGER = 0x00B036B58a818B1BC34d502D3fE730Db729e62AC;
@@ -80,7 +82,8 @@ contract DeployDemo is Script {
 
         uint256 pk = block.chainid == 31337 ? ANVIL_KEY_0 : vm.envUint("PRIVATE_KEY");
         deployer = vm.addr(pk);
-        attester = vm.envOr("ATTESTER", ANVIL_ACCOUNT_1);
+        attester = vm.envOr("ATTESTER", block.chainid == 31337 ? ANVIL_ACCOUNT_1 : deployer);
+        uint128 liqDiv = block.chainid == 31337 ? 1 : uint128(vm.envOr("LIQ_DIVISOR", uint256(1000)));
         // Default anvil accounts are EIP-7702-delegated to ETH sweepers on Unichain Sepolia; demo-local.sh clears
         // that code on the fork. Refuse to run with a deployer that would forward refunds elsewhere.
         require(deployer.code.length == 0, "DeployDemo: deployer has code (EIP-7702 delegation?). Use demo-local.sh");
@@ -93,6 +96,9 @@ contract DeployDemo is Script {
         guard = new GuardedSwap(IPoolManager(POOL_MANAGER), IVerdictRegistry(address(registry)));
 
         HookSpec[] memory specs = _specs();
+        for (uint256 i; i < specs.length; ++i) {
+            specs[i].liquidity /= liqDiv;
+        }
         Deployed[] memory out = new Deployed[](specs.length);
         for (uint256 i; i < specs.length; ++i) {
             out[i] = _deployPool(specs[i]);
