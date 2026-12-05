@@ -4,6 +4,7 @@
 
 import type { Grade, Hex, ProbeStep, Report, Run } from "../../specs/report";
 import { demoReport, demoReports, replayDemo } from "./demo";
+import statsSnapshot from "../../specs/fixtures/stats-snapshot.json";
 
 export const ENGINE_URL: string = (
   (import.meta.env.VITE_ENGINE_URL as string | undefined) || "http://localhost:8787"
@@ -14,7 +15,7 @@ export type Mode = "live" | "demo";
 export interface EngineState {
   mode: Mode;
   /** Why we are in demo mode. */
-  reason: "forced" | "offline" | null;
+  reason: "forced" | "offline" | "hosted" | null;
   version?: string;
   chains?: number[];
 }
@@ -42,6 +43,8 @@ export interface ChainStats {
 export interface Stats {
   chains: ChainStats[];
   updatedAt: string;
+  /** True for the snapshot bundled with the hosted demo (recorded by the engine, not fetched). */
+  snapshot?: boolean;
 }
 
 /** GET /v1/verdicts/:chainId/:hook. The engine decodes IVerdictRegistry.Verdict and adds cleared + codehashMatches. */
@@ -78,23 +81,26 @@ export interface ProbeHandlers {
 // ---------- Demo switch ----------
 
 const DEMO_KEY = "spar.demo";
+/** Hosted builds (VITE_HOSTED_DEMO=1) start in demo mode and never call a local engine unless asked (?demo=0). */
+export const HOSTED = import.meta.env.VITE_HOSTED_DEMO === "1";
 
 /** Reads ?demo=1 / ?demo=0 once and remembers it for the tab. */
 export function demoForced(): boolean {
   try {
     const q = new URLSearchParams(window.location.search).get("demo");
     if (q === "1" || q === "true") sessionStorage.setItem(DEMO_KEY, "1");
-    if (q === "0" || q === "false") sessionStorage.removeItem(DEMO_KEY);
-    return sessionStorage.getItem(DEMO_KEY) === "1";
+    if (q === "0" || q === "false") sessionStorage.setItem(DEMO_KEY, "0");
+    const v = sessionStorage.getItem(DEMO_KEY);
+    return v === "1" || (HOSTED && v !== "0");
   } catch {
-    return new URLSearchParams(window.location.search).get("demo") === "1";
+    const q = new URLSearchParams(window.location.search).get("demo");
+    return q === "1" || (HOSTED && q !== "0");
   }
 }
 
 export function setDemoForced(on: boolean) {
   try {
-    if (on) sessionStorage.setItem(DEMO_KEY, "1");
-    else sessionStorage.removeItem(DEMO_KEY);
+    sessionStorage.setItem(DEMO_KEY, on ? "1" : "0");
   } catch {
     /* storage blocked: the URL flag still works */
   }
@@ -162,7 +168,7 @@ async function postJSON<T>(path: string, body: unknown, timeoutMs = 15000): Prom
 // ---------- Engine detection ----------
 
 export async function detectEngine(): Promise<EngineState> {
-  if (demoForced()) return { mode: "demo", reason: "forced" };
+  if (demoForced()) return { mode: "demo", reason: HOSTED ? "hosted" : "forced" };
   try {
     const h = await getJSON<{ ok: boolean; version?: string; chains?: number[] }>("/v1/health", 2500);
     if (h && h.ok !== false) return { mode: "live", reason: null, version: h.version, chains: h.chains };
@@ -203,9 +209,9 @@ export async function listReports(
   return [...(res.items ?? [])].sort((a, b) => Date.parse(b.probedAt) - Date.parse(a.probedAt));
 }
 
-/** Aggregates from the real-world run. Live only: demo mode never invents numbers. */
+/** Aggregates from the real-world run. Demo mode shows the snapshot the engine recorded, never invented numbers. */
 export async function getStats(mode: Mode): Promise<Stats | null> {
-  if (mode === "demo") return null;
+  if (mode === "demo") return { ...(statsSnapshot as Stats), snapshot: true };
   try {
     const s = await getJSON<Stats>("/v1/stats", 4000);
     if (!s || !Array.isArray(s.chains) || s.chains.length === 0) return null;

@@ -77,7 +77,13 @@ function EngineChip() {
       className="engine-chip"
       data-mode="demo"
       role="status"
-      title={state.reason === "forced" ? "Demo mode is on (?demo=1)" : `No engine at ${ENGINE_URL}`}
+      title={
+        state.reason === "hosted"
+          ? "Hosted demo: sample reports from the repo"
+          : state.reason === "forced"
+            ? "Demo mode is on (?demo=1)"
+            : `No engine at ${ENGINE_URL}`
+      }
     >
       <span className="dot" aria-hidden="true" />
       Demo data
@@ -139,8 +145,14 @@ export function DemoBanner() {
     <div className="demo-banner" role="note">
       <div className="demo-banner-stripe" aria-hidden="true" />
       <div className="demo-banner-body">
-        <strong>Demo data.</strong>{" "}
-        {state.reason === "forced" ? (
+        <strong>{state.reason === "hosted" ? "Hosted demo." : "Demo data."}</strong>{" "}
+        {state.reason === "hosted" ? (
+          <>
+            These are reports the Spar engine recorded on a local fork; this page doesn&apos;t run probes. To probe a
+            hook yourself, run the engine from the{" "}
+            <a href="https://github.com/kunal-drall/spar-hooks#run-it">README</a>.
+          </>
+        ) : state.reason === "forced" ? (
           <>You turned demo mode on. Results replay sample reports from the repo, not a live probe.</>
         ) : (
           <>
@@ -150,7 +162,11 @@ export function DemoBanner() {
         )}
       </div>
       <div className="demo-banner-actions">
-        {state.reason === "forced" ? (
+        {state.reason === "hosted" ? (
+          <button type="button" className="btn btn-sm btn-ghost" onClick={() => setDemo(false)}>
+            Use my local engine
+          </button>
+        ) : state.reason === "forced" ? (
           <button type="button" className="btn btn-sm btn-ghost" onClick={() => setDemo(false)}>
             Use the live engine
           </button>

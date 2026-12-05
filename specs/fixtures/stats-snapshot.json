@@ -1,0 +1,50 @@
+{
+  "chains": [
+    {
+      "chainId": 1,
+      "hooksProbed": 28,
+      "pass": 22,
+      "warn": 6,
+      "fail": 0,
+      "errors": 0,
+      "medianGapBps": 0,
+      "worstGapBps": 0,
+      "flaggedByCheck": {
+        "custom_calldata": 3,
+        "upgradeable_proxy": 3
+      },
+      "medianDurationMs": 17184
+    },
+    {
+      "chainId": 130,
+      "hooksProbed": 44,
+      "pass": 42,
+      "warn": 2,
+      "fail": 0,
+      "errors": 0,
+      "medianGapBps": 0,
+      "worstGapBps": 64,
+      "flaggedByCheck": {
+        "custom_calldata": 2,
+        "upgradeable_proxy": 1
+      },
+      "medianDurationMs": 17950
+    },
+    {
+      "chainId": 8453,
+      "hooksProbed": 36,
+      "pass": 34,
+      "warn": 2,
+      "fail": 0,
+      "errors": 0,
+      "medianGapBps": 0,
+      "worstGapBps": 0,
+      "flaggedByCheck": {
+        "custom_calldata": 1,
+        "upgradeable_proxy": 1
+      },
+      "medianDurationMs": 8085
+    }
+  ],
+  "updatedAt": "2026-12-05T04:42:25.424Z"
+}

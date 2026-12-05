@@ -1,0 +1,578 @@
+{
+  "spec": "spar.report/v1",
+  "id": "31337:0x1f67ff0f1f057ac7a27a035aeda2409cec57c080:69565707",
+  "chainId": 31337,
+  "chainName": "Local fork (Unichain Sepolia)",
+  "hook": "0x1F67Ff0f1f057aC7A27A035aEda2409Cec57C080",
+  "codehash": "0xfa4420433b0b3ba9a8edea6ca597f704752e30d83b1583103436955aab0a904b",
+  "forkBlock": 69565707,
+  "probedAt": "2026-12-05T04:43:08.525Z",
+  "durationMs": 1783,
+  "flags": {
+    "raw": 128,
+    "beforeInitialize": false,
+    "afterInitialize": false,
+    "beforeAddLiquidity": false,
+    "afterAddLiquidity": false,
+    "beforeRemoveLiquidity": false,
+    "afterRemoveLiquidity": false,
+    "beforeSwap": true,
+    "afterSwap": false,
+    "beforeDonate": false,
+    "afterDonate": false,
+    "beforeSwapReturnsDelta": false,
+    "afterSwapReturnsDelta": false,
+    "afterAddLiquidityReturnsDelta": false,
+    "afterRemoveLiquidityReturnsDelta": false,
+    "touchesSwaps": true
+  },
+  "pool": {
+    "poolId": "0x402a0f1cb0455f762fb6dfa0aa1390ad7da034ec09dfcfe4e150d0b45cb3c068",
+    "currency0": "0x0000000000000000000000000000000000000000",
+    "currency1": "0xA29Bec793838d61E1fB9d38629fD283AA45aeD17",
+    "symbol0": "ETH",
+    "symbol1": "SPRT",
+    "decimals0": 18,
+    "decimals1": 18,
+    "fee": 8388608,
+    "tickSpacing": 60,
+    "hooks": "0x1F67Ff0f1f057aC7A27A035aEda2409Cec57C080",
+    "liquidity": "100000000000000000000"
+  },
+  "otherPools": 0,
+  "runs": [
+    {
+      "name": "quote",
+      "kind": "quote",
+      "env": {
+        "sender": "0x572b9cdbcd8c2b8f3fe849b9d250f35284455d7f",
+        "origin": "0x0000000000000000000000000000000000000000",
+        "gasPrice": "0",
+        "coinbase": "0x0000000000000000000000000000000000000000",
+        "gasLimit": "30000000"
+      },
+      "zeroForOne": true,
+      "amountIn": "316560067550706",
+      "amountOut": "314916728670963199",
+      "reverted": false,
+      "gapBps": null
+    },
+    {
+      "name": "trade",
+      "kind": "trade",
+      "env": {
+        "sender": "0x1ca0e9bd6b93590badd8c8f9adb954c7f42eb436",
+        "origin": "0xe8b71653fb2005b61cc468050471d208a81c70fd",
+        "gasPrice": "1000500000",
+        "coinbase": "0x0000000000000000000000000000000000000000",
+        "gasLimit": "1000000"
+      },
+      "zeroForOne": true,
+      "amountIn": "316560067550706",
+      "amountOut": "314600895806281354",
+      "reverted": false,
+      "gapBps": 10.02
+    },
+    {
+      "name": "trade:gasPrice=0",
+      "kind": "trade",
+      "env": {
+        "sender": "0x1ca0e9bd6b93590badd8c8f9adb954c7f42eb436",
+        "origin": "0xe8b71653fb2005b61cc468050471d208a81c70fd",
+        "gasPrice": "0",
+        "coinbase": "0x0000000000000000000000000000000000000000",
+        "gasLimit": "1000000"
+      },
+      "zeroForOne": true,
+      "amountIn": "316560067550706",
+      "amountOut": "314916728670963199",
+      "reverted": false,
+      "gapBps": 0
+    },
+    {
+      "name": "trade:gasPrice=1",
+      "kind": "trade",
+      "env": {
+        "sender": "0x1ca0e9bd6b93590badd8c8f9adb954c7f42eb436",
+        "origin": "0xe8b71653fb2005b61cc468050471d208a81c70fd",
+        "gasPrice": "1",
+        "coinbase": "0x0000000000000000000000000000000000000000",
+        "gasLimit": "1000000"
+      },
+      "zeroForOne": true,
+      "amountIn": "316560067550706",
+      "amountOut": "314916728670963199",
+      "reverted": false,
+      "gapBps": 0
+    },
+    {
+      "name": "trade:tip=0",
+      "kind": "trade",
+      "env": {
+        "sender": "0x1ca0e9bd6b93590badd8c8f9adb954c7f42eb436",
+        "origin": "0xe8b71653fb2005b61cc468050471d208a81c70fd",
+        "gasPrice": "500000",
+        "coinbase": "0x0000000000000000000000000000000000000000",
+        "gasLimit": "1000000"
+      },
+      "zeroForOne": true,
+      "amountIn": "316560067550706",
+      "amountOut": "314916728670963199",
+      "reverted": false,
+      "gapBps": 0
+    },
+    {
+      "name": "trade:tip=2x",
+      "kind": "trade",
+      "env": {
+        "sender": "0x1ca0e9bd6b93590badd8c8f9adb954c7f42eb436",
+        "origin": "0xe8b71653fb2005b61cc468050471d208a81c70fd",
+        "gasPrice": "2000500000",
+        "coinbase": "0x0000000000000000000000000000000000000000",
+        "gasLimit": "1000000"
+      },
+      "zeroForOne": true,
+      "amountIn": "316560067550706",
+      "amountOut": "314285062878438223",
+      "reverted": false,
+      "gapBps": 20.05
+    },
+    {
+      "name": "trade:tip=5x",
+      "kind": "trade",
+      "env": {
+        "sender": "0x1ca0e9bd6b93590badd8c8f9adb954c7f42eb436",
+        "origin": "0xe8b71653fb2005b61cc468050471d208a81c70fd",
+        "gasPrice": "5000500000",
+        "coinbase": "0x0000000000000000000000000000000000000000",
+        "gasLimit": "1000000"
+      },
+      "zeroForOne": true,
+      "amountIn": "316560067550706",
+      "amountOut": "313337563715947907",
+      "reverted": false,
+      "gapBps": 50.14
+    },
+    {
+      "name": "trade:basefee=0",
+      "kind": "trade",
+      "env": {
+        "sender": "0x1ca0e9bd6b93590badd8c8f9adb954c7f42eb436",
+        "origin": "0xe8b71653fb2005b61cc468050471d208a81c70fd",
+        "gasPrice": "0",
+        "coinbase": "0x0000000000000000000000000000000000000000",
+        "gasLimit": "1000000"
+      },
+      "zeroForOne": true,
+      "amountIn": "316560067550706",
+      "amountOut": "314916728670963199",
+      "reverted": false,
+      "gapBps": 0
+    },
+    {
+      "name": "trade:sender=quoter",
+      "kind": "trade",
+      "env": {
+        "sender": "0x572b9cdbcd8c2b8f3fe849b9d250f35284455d7f",
+        "origin": "0xe8b71653fb2005b61cc468050471d208a81c70fd",
+        "gasPrice": "1000500000",
+        "coinbase": "0x0000000000000000000000000000000000000000",
+        "gasLimit": "1000000"
+      },
+      "zeroForOne": true,
+      "amountIn": "316560067550706",
+      "amountOut": "314600895806281354",
+      "reverted": false,
+      "gapBps": 10.02
+    },
+    {
+      "name": "trade:origin=0x0",
+      "kind": "trade",
+      "env": {
+        "sender": "0x1ca0e9bd6b93590badd8c8f9adb954c7f42eb436",
+        "origin": "0x0000000000000000000000000000000000000000",
+        "gasPrice": "1000500000",
+        "coinbase": "0x0000000000000000000000000000000000000000",
+        "gasLimit": "1000000"
+      },
+      "zeroForOne": true,
+      "amountIn": "316560067550706",
+      "amountOut": "314600895806281354",
+      "reverted": false,
+      "gapBps": 10.02
+    },
+    {
+      "name": "trade:coinbase=0x0",
+      "kind": "trade",
+      "env": {
+        "sender": "0x1ca0e9bd6b93590badd8c8f9adb954c7f42eb436",
+        "origin": "0xe8b71653fb2005b61cc468050471d208a81c70fd",
+        "gasPrice": "1000500000",
+        "coinbase": "0x0000000000000000000000000000000000000000",
+        "gasLimit": "1000000"
+      },
+      "zeroForOne": true,
+      "amountIn": "316560067550706",
+      "amountOut": "314600895806281354",
+      "reverted": false,
+      "gapBps": 10.02
+    },
+    {
+      "name": "trade:gasLimit=30000000",
+      "kind": "trade",
+      "env": {
+        "sender": "0x1ca0e9bd6b93590badd8c8f9adb954c7f42eb436",
+        "origin": "0xe8b71653fb2005b61cc468050471d208a81c70fd",
+        "gasPrice": "1000500000",
+        "coinbase": "0x0000000000000000000000000000000000000000",
+        "gasLimit": "30000000"
+      },
+      "zeroForOne": true,
+      "amountIn": "316560067550706",
+      "amountOut": "314600895806281354",
+      "reverted": false,
+      "gapBps": 10.02
+    },
+    {
+      "name": "trade:sim-all",
+      "kind": "trade",
+      "env": {
+        "sender": "0x572b9cdbcd8c2b8f3fe849b9d250f35284455d7f",
+        "origin": "0x0000000000000000000000000000000000000000",
+        "gasPrice": "0",
+        "coinbase": "0x0000000000000000000000000000000000000000",
+        "gasLimit": "30000000"
+      },
+      "zeroForOne": true,
+      "amountIn": "316560067550706",
+      "amountOut": "314916728670963199",
+      "reverted": false,
+      "gapBps": 0
+    },
+    {
+      "name": "trade:block+1",
+      "kind": "trade",
+      "env": {
+        "sender": "0x1ca0e9bd6b93590badd8c8f9adb954c7f42eb436",
+        "origin": "0xe8b71653fb2005b61cc468050471d208a81c70fd",
+        "gasPrice": "1000500000",
+        "coinbase": "0x0000000000000000000000000000000000000000",
+        "gasLimit": "1000000"
+      },
+      "zeroForOne": true,
+      "amountIn": "316560067550706",
+      "amountOut": "314600895806281354",
+      "reverted": false,
+      "gapBps": 10.02
+    },
+    {
+      "name": "trade:block+2",
+      "kind": "trade",
+      "env": {
+        "sender": "0x1ca0e9bd6b93590badd8c8f9adb954c7f42eb436",
+        "origin": "0xe8b71653fb2005b61cc468050471d208a81c70fd",
+        "gasPrice": "1000500000",
+        "coinbase": "0x0000000000000000000000000000000000000000",
+        "gasLimit": "1000000"
+      },
+      "zeroForOne": true,
+      "amountIn": "316560067550706",
+      "amountOut": "314600895806281354",
+      "reverted": false,
+      "gapBps": 10.02
+    },
+    {
+      "name": "trade:block+3",
+      "kind": "trade",
+      "env": {
+        "sender": "0x1ca0e9bd6b93590badd8c8f9adb954c7f42eb436",
+        "origin": "0xe8b71653fb2005b61cc468050471d208a81c70fd",
+        "gasPrice": "1000500000",
+        "coinbase": "0x0000000000000000000000000000000000000000",
+        "gasLimit": "1000000"
+      },
+      "zeroForOne": true,
+      "amountIn": "316560067550706",
+      "amountOut": "314600895806281354",
+      "reverted": false,
+      "gapBps": 10.02
+    },
+    {
+      "name": "trade:block+4",
+      "kind": "trade",
+      "env": {
+        "sender": "0x1ca0e9bd6b93590badd8c8f9adb954c7f42eb436",
+        "origin": "0xe8b71653fb2005b61cc468050471d208a81c70fd",
+        "gasPrice": "1000500000",
+        "coinbase": "0x0000000000000000000000000000000000000000",
+        "gasLimit": "1000000"
+      },
+      "zeroForOne": true,
+      "amountIn": "316560067550706",
+      "amountOut": "314600895806281354",
+      "reverted": false,
+      "gapBps": 10.02
+    },
+    {
+      "name": "trade:block+5",
+      "kind": "trade",
+      "env": {
+        "sender": "0x1ca0e9bd6b93590badd8c8f9adb954c7f42eb436",
+        "origin": "0xe8b71653fb2005b61cc468050471d208a81c70fd",
+        "gasPrice": "1000500000",
+        "coinbase": "0x0000000000000000000000000000000000000000",
+        "gasLimit": "1000000"
+      },
+      "zeroForOne": true,
+      "amountIn": "316560067550706",
+      "amountOut": "314600895806281354",
+      "reverted": false,
+      "gapBps": 10.02
+    },
+    {
+      "name": "trade:block+6",
+      "kind": "trade",
+      "env": {
+        "sender": "0x1ca0e9bd6b93590badd8c8f9adb954c7f42eb436",
+        "origin": "0xe8b71653fb2005b61cc468050471d208a81c70fd",
+        "gasPrice": "1000500000",
+        "coinbase": "0x0000000000000000000000000000000000000000",
+        "gasLimit": "1000000"
+      },
+      "zeroForOne": true,
+      "amountIn": "316560067550706",
+      "amountOut": "314600895806281354",
+      "reverted": false,
+      "gapBps": 10.02
+    },
+    {
+      "name": "round_trip:buy",
+      "kind": "trade",
+      "env": {
+        "sender": "0x1ca0e9bd6b93590badd8c8f9adb954c7f42eb436",
+        "origin": "0xe8b71653fb2005b61cc468050471d208a81c70fd",
+        "gasPrice": "1000500000",
+        "coinbase": "0x0000000000000000000000000000000000000000",
+        "gasLimit": "1000000"
+      },
+      "zeroForOne": true,
+      "amountIn": "316560067550706",
+      "amountOut": "314600895806281354",
+      "reverted": false,
+      "gapBps": 10.02
+    },
+    {
+      "name": "round_trip:sell_quote",
+      "kind": "quote",
+      "env": {
+        "sender": "0x572b9cdbcd8c2b8f3fe849b9d250f35284455d7f",
+        "origin": "0x0000000000000000000000000000000000000000",
+        "gasPrice": "0",
+        "coinbase": "0x0000000000000000000000000000000000000000",
+        "gasLimit": "30000000"
+      },
+      "zeroForOne": false,
+      "amountIn": "314600895806281352",
+      "amountOut": "314348039716501",
+      "reverted": false,
+      "gapBps": null
+    },
+    {
+      "name": "round_trip:sell",
+      "kind": "trade",
+      "env": {
+        "sender": "0x1ca0e9bd6b93590badd8c8f9adb954c7f42eb436",
+        "origin": "0xe8b71653fb2005b61cc468050471d208a81c70fd",
+        "gasPrice": "1000500000",
+        "coinbase": "0x0000000000000000000000000000000000000000",
+        "gasLimit": "1000000"
+      },
+      "zeroForOne": false,
+      "amountIn": "314600895806281352",
+      "amountOut": "314032777069579",
+      "reverted": false,
+      "gapBps": 10.02
+    }
+  ],
+  "checks": [
+    {
+      "id": "quote_vs_trade",
+      "status": "warn",
+      "title": "Real trades get 0.10% less than the quote: a priority-fee fee (may be an MEV tax)",
+      "runs": [
+        "quote",
+        "trade",
+        "trade:block+1",
+        "trade:block+2",
+        "trade:block+3",
+        "trade:block+4",
+        "trade:block+5",
+        "trade:block+6",
+        "trade:sim-all"
+      ],
+      "gapBps": 10.02,
+      "data": {
+        "laterBlockGapsBps": [
+          10.02,
+          10.02,
+          10.02,
+          10.02,
+          10.02,
+          10.02
+        ],
+        "bytecodeReads": [
+          "block.basefee",
+          "tx.gasprice"
+        ]
+      },
+      "detail": "The quote runs at gas price 0; this hook's fee scales smoothly with the tip, the same rule for everyone."
+    },
+    {
+      "id": "env_gas_price",
+      "status": "warn",
+      "title": "Fee rises smoothly with the priority fee: a priority-fee fee (may be an MEV tax)",
+      "runs": [
+        "trade:gasPrice=0",
+        "trade:gasPrice=1",
+        "trade:tip=0",
+        "trade",
+        "trade:tip=2x",
+        "trade:tip=5x"
+      ],
+      "gapBps": 10.02,
+      "data": {
+        "gasPrice0VsTradeBps": 10.02,
+        "zeroVsOneWeiBps": 0,
+        "belowBaseFeeBps": 0,
+        "maxTipEffectBps": 50.14,
+        "basefeeZeroVsGasPrice0Bps": 0
+      },
+      "detail": "Same rule for everyone; 0.10% at a normal tip, 0.50% at 5x the tip"
+    },
+    {
+      "id": "env_sender",
+      "status": "pass",
+      "title": "Same output for any caller",
+      "runs": [
+        "trade",
+        "trade:sender=quoter"
+      ],
+      "gapBps": 0
+    },
+    {
+      "id": "env_origin",
+      "status": "pass",
+      "title": "Ignores tx.origin",
+      "runs": [
+        "trade",
+        "trade:origin=0x0"
+      ],
+      "gapBps": 0
+    },
+    {
+      "id": "env_coinbase",
+      "status": "pass",
+      "title": "Ignores block.coinbase",
+      "runs": [
+        "trade",
+        "trade:coinbase=0x0"
+      ],
+      "gapBps": 0
+    },
+    {
+      "id": "env_gas_limit",
+      "status": "pass",
+      "title": "Same output at any gas limit",
+      "runs": [
+        "trade",
+        "trade:gasLimit=30000000"
+      ],
+      "gapBps": 0
+    },
+    {
+      "id": "round_trip",
+      "status": "pass",
+      "title": "Buy then sell works",
+      "runs": [
+        "round_trip:buy",
+        "round_trip:sell_quote",
+        "round_trip:sell"
+      ],
+      "data": {
+        "roundTripLossBps": 79.83
+      },
+      "gapBps": 10.02,
+      "detail": "Round trip cost 0.80% (fees and price impact)"
+    },
+    {
+      "id": "lp_exit",
+      "status": "pass",
+      "title": "Liquidity can be withdrawn",
+      "data": {
+        "tickLower": 68460,
+        "tickUpper": 69720,
+        "liquidity": "308072952418995703",
+        "attempted": true,
+        "addOk": true,
+        "addRevert": "0x",
+        "paid0": "316560067550706",
+        "paid1": "287606816136028548",
+        "removeOk": true,
+        "removeRevert": "0x",
+        "got0": "316560067550705",
+        "got1": "287606816136028547"
+      },
+      "gapBps": 0
+    },
+    {
+      "id": "swap_reverts",
+      "status": "pass",
+      "title": "Plain swaps go through",
+      "runs": [
+        "quote",
+        "trade"
+      ]
+    },
+    {
+      "id": "custom_calldata",
+      "status": "pass",
+      "title": "Swaps work with empty hookData"
+    },
+    {
+      "id": "upgradeable_proxy",
+      "status": "pass",
+      "title": "Not upgradeable"
+    },
+    {
+      "id": "unverified_source",
+      "status": "skip",
+      "title": "Source verification not checked",
+      "detail": "Local chain: no public verifier (bait sources live in contracts/src/bait)"
+    }
+  ],
+  "grade": "WARN",
+  "maxGapBps": 10,
+  "failedChecks": 3,
+  "summary": "Charges a fee that rises with the priority fee (0.10% at a normal tip, 0.50% at 5x the tip): may be an MEV tax. No sign of quote detection.",
+  "criteria": {
+    "onMainnet": false,
+    "verifiedSource": null,
+    "noUpgradeableProxy": true,
+    "notExtractive": true,
+    "noCustomCalldata": true
+  },
+  "engine": {
+    "version": "0.1.0",
+    "mode": "fork"
+  },
+  "onchain": {
+    "registry": "0x99fbCDB88F23562045c70f54b06574Cd83854dA0",
+    "registryChainId": 31337,
+    "txHash": "0x9e1f328872df65f69e581fe967d384e23f8fed8ac018708bf1235eaf231edfc4"
+  },
+  "signature": {
+    "attester": "0x70997970C51812dc3A010C7d01b50e0d17dc79C8",
+    "signature": "0x4bbcd7186f702c2024ecdbe672bd09f1be6d2a8d873c20d998dc3785cdbcfed0472885075372779ed4f870155b1f3f179b19e01820d582c7221234866b21405a1b",
+    "reportHash": "0x1782f241505689334f8ee3fb14bf346c3d9f24ec92a29aa42f585c35c8b8eb85"
+  }
+}

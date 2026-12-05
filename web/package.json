@@ -7,7 +7,8 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "build:hosted": "VITE_HOSTED_DEMO=1 npm run build && cp vercel.json dist/"
   },
   "dependencies": {
     "@fontsource-variable/archivo": "^5.3.0",

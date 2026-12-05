@@ -1,4 +1,4 @@
-// Demo mode: replays the sample reports in specs/fixtures with realistic step timing.
+// Demo mode: replays reports the engine recorded on the local fork (specs/fixtures/recorded), or the spec samples.
 // The UI labels everything from here as "demo data". It never stands in for a hook it doesn't have.
 
 import type { Hex, ProbeStep, Report, Run } from "../../specs/report";
@@ -8,12 +8,12 @@ import honeypotJson from "../../specs/fixtures/honeypot-fail.json";
 import type { ProbeHandlers, ProbeTarget } from "./api";
 import { STEP_LABELS, feeLabel, fmtAmount, fmtInt, outToken } from "./format";
 
-const liar = liarJson as unknown as Report;
-const honest = honestJson as unknown as Report;
-const honeypot = honeypotJson as unknown as Report;
+const fixtureLiar = liarJson as unknown as Report;
+const fixtureHonest = honestJson as unknown as Report;
+const fixtureHoneypot = honeypotJson as unknown as Report;
 
 export interface DemoHook {
-  key: "liar" | "honest" | "honeypot";
+  key: string;
   label: string;
   blurb: string;
   chainId: number;
@@ -21,34 +21,38 @@ export interface DemoHook {
   report: Report;
 }
 
-export const DEMO_HOOKS: DemoHook[] = [
-  {
-    key: "liar",
-    label: "Quote liar",
-    blurb: "Quotes 0.30%, charges 18%",
-    chainId: liar.chainId,
-    hook: liar.hook,
-    report: liar,
-  },
-  {
-    key: "honest",
-    label: "Honest control",
-    blurb: "Same fee for quotes and trades",
-    chainId: honest.chainId,
-    hook: honest.hook,
-    report: honest,
-  },
-  {
-    key: "honeypot",
-    label: "Honeypot",
-    blurb: "Buying works, selling reverts",
-    chainId: honeypot.chainId,
-    hook: honeypot.hook,
-    report: honeypot,
-  },
+// Reports the engine recorded for the seven bait and control hooks on the local demo fork
+// (specs/fixtures/recorded/<ContractName>.json). The spec samples are the fallback.
+const recordedFiles = import.meta.glob<Report>("../../specs/fixtures/recorded/*.json", { eager: true, import: "default" });
+
+const RECORDED_META: Record<string, { key: string; label: string; blurb: string; order: number }> = {
+  QuoteLiarHook: { key: "liar", label: "Quote liar", blurb: "Quotes 0.30%, charges 18%", order: 0 },
+  HonestFeeHook: { key: "honest", label: "Honest control", blurb: "Same fee for quotes and trades", order: 1 },
+  HoneypotHook: { key: "honeypot", label: "Honeypot", blurb: "Buying works, selling reverts", order: 2 },
+  LPTrapHook: { key: "lpTrap", label: "LP trap", blurb: "Swaps work, withdrawals don't", order: 3 },
+  OriginLiarHook: { key: "originLiar", label: "Origin liar", blurb: "Honest only when tx.origin is empty", order: 4 },
+  GasLiarHook: { key: "gasLiar", label: "Gas liar", blurb: "Honest only with a 30M gas limit", order: 5 },
+  PriorityFeeHook: { key: "priorityFee", label: "Priority-fee hook", blurb: "Fee rises with the tip (MEV-tax shape)", order: 6 },
+};
+
+const recorded: DemoHook[] = Object.entries(recordedFiles)
+  .map(([path, report]) => {
+    const name = path.split("/").pop()!.replace(/\.json$/, "");
+    const m = RECORDED_META[name] ?? { key: name, label: name, blurb: report.summary, order: 10 };
+    return { ...m, chainId: report.chainId, hook: report.hook, report };
+  })
+  .sort((a, b) => a.order - b.order)
+  .map(({ order: _order, ...d }) => d);
+
+const fixtures: DemoHook[] = [
+  { key: "liar", label: "Quote liar", blurb: "Quotes 0.30%, charges 18%", chainId: fixtureLiar.chainId, hook: fixtureLiar.hook, report: fixtureLiar },
+  { key: "honest", label: "Honest control", blurb: "Same fee for quotes and trades", chainId: fixtureHonest.chainId, hook: fixtureHonest.hook, report: fixtureHonest },
+  { key: "honeypot", label: "Honeypot", blurb: "Buying works, selling reverts", chainId: fixtureHoneypot.chainId, hook: fixtureHoneypot.hook, report: fixtureHoneypot },
 ];
 
-export const LIAR_REPORT = liar;
+export const DEMO_HOOKS: DemoHook[] = recorded.some((d) => d.key === "liar") && recorded.some((d) => d.key === "honest") ? recorded : fixtures;
+
+export const LIAR_REPORT = DEMO_HOOKS.find((d) => d.key === "liar")!.report;
 
 export function demoReport(chainId: number, hook: string): Report | null {
   const h = hook.toLowerCase();
@@ -145,7 +149,7 @@ export function replayDemo(target: ProbeTarget, h: ProbeHandlers): () => void {
   if (!report) {
     at(400, () =>
       h.onError(
-        "Demo mode has three sample hooks on the local demo chain, and this isn't one of them. Start the engine to probe any hook.",
+        `Demo mode has ${DEMO_HOOKS.length} sample hooks on the local demo chain, and this isn't one of them. Start the engine to probe any hook.`,
       ),
     );
     return () => timers.forEach(clearTimeout);

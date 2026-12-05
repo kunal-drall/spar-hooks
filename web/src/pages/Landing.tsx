@@ -34,7 +34,7 @@ function HeroCrash() {
       />
       <p className="hero-crash-note">
         Sample result: our bait hook <code>{shortHex(r.hook)}</code> on a local fork. The quote prices a
-        0.30% fee; the real trade pays 18%. Same numbers as the repo's differential test.{" "}
+        0.30% fee; the real trade pays 18%. The repo's differential test catches the same hook.{" "}
         <Link to={`/hook/${target.chainId}/${target.hook}?run=1`}>Watch the full probe</Link>
       </p>
     </div>
@@ -46,12 +46,12 @@ function LiveStats() {
   const [stats, setStats] = useState<Stats | null>(null);
 
   useEffect(() => {
-    if (!state || state.mode !== "live") {
+    if (!state) {
       setStats(null);
       return;
     }
     let alive = true;
-    getStats("live").then((s) => alive && setStats(s));
+    getStats(state.mode).then((s) => alive && setStats(s));
     return () => {
       alive = false;
     };
@@ -110,7 +110,9 @@ function LiveStats() {
             </tbody>
           </table>
         </div>
-        <p className="small muted stats-updated">Updated {fmtDate(stats.updatedAt)}</p>
+        <p className="small muted stats-updated">
+          {stats.snapshot ? `Recorded by the engine on ${fmtDate(stats.updatedAt)}` : `Updated ${fmtDate(stats.updatedAt)}`}
+        </p>
       </div>
     </section>
   );
