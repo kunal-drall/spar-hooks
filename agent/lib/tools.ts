@@ -167,6 +167,8 @@ export interface RouteHopVerdict {
   maxGapBps?: number;
   summary?: string;
   reportUrl?: string;
+  /** Set when GuardedSwap allows the hop (the hook can't touch swaps) but Spar's report is FAIL, e.g. an LP trap. */
+  avoid?: string;
 }
 
 export interface RouteVerdict {
@@ -230,7 +232,9 @@ export async function preflightRoute(
     }
     for (const h of engineHops ?? ([] as PreflightHopOut[])) {
       const key = h.hook.toLowerCase();
-      if (h.grade && !reports.has(key)) {
+      // Also look up hooks that can't touch swaps: GuardedSwap lets them through, but a FAIL report
+      // (an LP trap) is still a reason for an agent not to send volume there.
+      if ((h.grade || (!h.needsVerdict && !isZeroAddress(h.hook))) && !reports.has(key)) {
         const r = await engine.report(chainId, h.hook).catch(() => null);
         if (r) reports.set(key, compactReport(r));
       }
@@ -261,16 +265,18 @@ export async function preflightRoute(
               ? "Spar grade WARN and allowWarn is false"
               : "not cleared";
     }
+    const avoid = !nv && rep?.grade === "FAIL" ? `Spar report FAIL: ${rep.summary}` : undefined;
     return {
       index: i,
       hook,
       needsVerdict: nv,
       why: local.why,
-      grade,
+      grade: grade ?? (avoid ? "FAIL" : null),
       cleared: nv ? cleared : true,
       guardedSwapWouldRefuse: refuse,
       refusal: refuse ? (codeChanged ? "HookCodeChanged" : "HookNotCleared") : null,
-      reason,
+      reason: reason ?? avoid ?? null,
+      ...(avoid ? { avoid } : {}),
       ...(rep ? { maxGapBps: rep.maxGapBps, summary: rep.summary, reportUrl: rep.reportUrl } : {}),
     };
   });
@@ -302,11 +308,15 @@ export async function preflightRoute(
 
   const refused = out.filter((h) => h.guardedSwapWouldRefuse);
   const warned = out.filter((h) => h.needsVerdict && h.grade === "WARN" && !h.guardedSwapWouldRefuse);
-  const ok = refused.length === 0;
+  const avoided = out.filter((h) => h.avoid);
+  const ok = refused.length === 0 && avoided.length === 0;
   const decision: RouteVerdict["decision"] = !ok ? "REFUSE" : warned.length ? "ASK_USER" : "ROUTE_OK";
-  const summary = !ok
+  const summary = refused.length
     ? `GuardedSwap would refuse ${refused.length} of ${out.length} hop(s): ` +
       refused.map((h) => `hop ${h.index} (${h.hook}) ${h.refusal}: ${h.reason}`).join("; ")
+    : avoided.length
+      ? `GuardedSwap would allow it (the hook can't change swap prices), but avoid it: ` +
+        avoided.map((h) => `hop ${h.index} (${h.hook}) ${h.avoid}`).join("; ")
     : warned.length
       ? `Route passes only because allowWarn is set; hops ${warned.map((h) => h.index).join(", ")} carry warnings the user must accept.`
       : `All ${out.length} hop(s) cleared: ${out.map((h) => (h.needsVerdict ? `hop ${h.index} ${h.grade}` : `hop ${h.index} no swap-touching hook`)).join(", ")}.`;

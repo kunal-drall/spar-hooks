@@ -72,7 +72,7 @@ async function deterministicSparAgent(m: Market, engine: EngineClient, quotes: Q
     );
     const h = route.hops[0];
     let ev: CompactVerdict | null = null;
-    if (h.grade) {
+    if (h.grade || !h.needsVerdict) {
       const rep = await engine.report(m.chainId, q.pool.key.hooks).catch(() => null);
       ev = rep ? compactReport(rep) : null;
     }
