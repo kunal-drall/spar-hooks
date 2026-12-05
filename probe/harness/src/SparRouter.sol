@@ -8,6 +8,7 @@ import {Currency} from "@uniswap/v4-core/src/types/Currency.sol";
 import {BalanceDelta} from "@uniswap/v4-core/src/types/BalanceDelta.sol";
 import {SwapParams, ModifyLiquidityParams} from "@uniswap/v4-core/src/types/PoolOperation.sol";
 import {TickMath} from "@uniswap/v4-core/src/libraries/TickMath.sol";
+import {TransientStateLibrary} from "@uniswap/v4-core/src/libraries/TransientStateLibrary.sol";
 
 /// @title SparRouter
 /// @notice Minimal swap and liquidity router used by the Spar probe on forks.
@@ -15,6 +16,8 @@ import {TickMath} from "@uniswap/v4-core/src/libraries/TickMath.sol";
 /// (for example at the chain's V4Quoter) and still work. That is how the probe makes a hook see the quoter as
 /// the caller of a real, settled trade. Pays from its own balance and sends output to `recipient`.
 contract SparRouter is IUnlockCallback {
+    using TransientStateLibrary for IPoolManager;
+
     IPoolManager public immutable manager;
 
     uint8 internal constant OP_SWAP = 0;
@@ -124,15 +127,29 @@ contract SparRouter is IUnlockCallback {
             if (c.isAddressZero()) {
                 manager.settle{value: owed}();
             } else {
-                manager.sync(c);
-                (bool ok, bytes memory ret) =
-                    Currency.unwrap(c).call(abi.encodeWithSelector(0xa9059cbb, address(manager), owed));
-                if (!ok || (ret.length > 0 && !abi.decode(ret, (bool)))) revert TransferFailed();
-                manager.settle();
+                _pay(c, owed);
+                // Share-based tokens (stETH and similar) can deliver a wei or two less than sent: top up, as
+                // production integrations do, then take back any surplus so every delta ends at zero.
+                for (uint256 i = 0; i < 3; i++) {
+                    int256 d = manager.currencyDelta(address(this), c);
+                    if (d >= 0) {
+                        if (d > 0) manager.take(c, address(this), uint256(d));
+                        break;
+                    }
+                    uint256 short = uint256(-d);
+                    _pay(c, short < 2 ? 2 : short);
+                }
             }
         } else if (amount > 0) {
             manager.take(c, recipient, uint256(uint128(amount)));
         }
+    }
+
+    function _pay(Currency c, uint256 amount) internal {
+        manager.sync(c);
+        (bool ok, bytes memory ret) = Currency.unwrap(c).call(abi.encodeWithSelector(0xa9059cbb, address(manager), amount));
+        if (!ok || (ret.length > 0 && !abi.decode(ret, (bool)))) revert TransferFailed();
+        manager.settle();
     }
 
     receive() external payable {}

@@ -314,7 +314,7 @@ contract SparProbe is Test, LocalBaits {
         returns (bool ok, uint256 out, bytes memory err)
     {
         Currency cout = z ? key.currency1 : key.currency0;
-        if (fund) _fund(z ? key.currency0 : key.currency1, e.sender, amt);
+        if (fund) _fund(z ? key.currency0 : key.currency1, e.sender, (z ? key.currency0 : key.currency1).isAddressZero() ? amt : amt + 10);
         uint256 before = _balanceOf(cout, rcpt);
         vm.txGasPrice(e.gasPrice);
         vm.coinbase(e.coinbase);
@@ -335,12 +335,18 @@ contract SparProbe is Test, LocalBaits {
         if (!bok || bought == 0) return acc;
         vm.roll(startBlock + 1);
         vm.warp(startTime + 2);
-        (bool qok, uint256 qout, bytes memory qerr) = _quote(!zeroForOne, bought);
-        acc = _cat(acc, _addRun("round_trip:sell_quote", "quote", _quoteEnv(), !zeroForOne, bought, qok, qout, qerr));
-        (bool sok, uint256 sold, bytes memory serr) = _swap(e, !zeroForOne, bought, recipient, false);
-        acc = _cat(acc, _addRun("round_trip:sell", "trade", e, !zeroForOne, bought, sok, sold, serr));
+        acc = _cat(acc, _sellBack(e, bought));
         vm.roll(startBlock);
         vm.warp(startTime);
+    }
+
+    /// Sell what was bought, less 2 wei of headroom (share-based tokens can round a transfer down).
+    function _sellBack(Env memory e, uint256 bought) internal returns (string memory acc) {
+        uint256 sellAmt = bought > 1000 ? bought - 2 : bought;
+        (bool qok, uint256 qout, bytes memory qerr) = _quote(!zeroForOne, sellAmt);
+        acc = _addRun("round_trip:sell_quote", "quote", _quoteEnv(), !zeroForOne, sellAmt, qok, qout, qerr);
+        (bool sok, uint256 sold, bytes memory serr) = _swap(e, !zeroForOne, sellAmt, recipient, false);
+        acc = _cat(acc, _addRun("round_trip:sell", "trade", e, !zeroForOne, sellAmt, sok, sold, serr));
     }
 
     function _lpRange() internal view returns (int24 lo, int24 hi) {
@@ -423,22 +429,23 @@ contract SparProbe is Test, LocalBaits {
 
     // ------------------------------------------------------------------ helpers
 
-    /// Funds `to` with exactly `amt`. Tries forge-std `deal` (balance slot write); for tokens whose balance slot
-    /// can't be found, transfers from the PoolManager, which holds every token traded in v4 pools.
+    /// Funds `to` with at least `amt`. Moves real tokens first: a transfer from the PoolManager, which holds every
+    /// token traded in v4 pools, so the token's own accounting stays consistent (writing a balance slot directly
+    /// can corrupt packed or share-based balances). Falls back to forge-std `deal` if that doesn't deliver.
     function _fund(Currency c, address to, uint256 amt) internal {
         if (c.isAddressZero()) {
             vm.deal(to, amt);
             return;
         }
         address t = Currency.unwrap(c);
-        try this.dealExternal(t, to, amt) {}
-        catch {
-            uint256 have = _balanceOf(c, to);
-            if (have >= amt) return;
+        uint256 have = _balanceOf(c, to);
+        if (have >= amt) return;
+        if (_balanceOf(c, address(manager)) > (amt - have) * 2) {
             vm.prank(address(manager));
             (bool ok,) = t.call(abi.encodeWithSelector(0xa9059cbb, to, amt - have));
-            ok;
+            if (ok && _balanceOf(c, to) >= amt) return;
         }
+        try this.dealExternal(t, to, amt) {} catch {}
     }
 
     function dealExternal(address token, address to, uint256 amt) external {
