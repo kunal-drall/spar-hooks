@@ -4,6 +4,8 @@
 
 Built for ETHGlobal Agentic Markets (Dec 2026), Uniswap track.
 
+**Live demo: [spar-hooks.vercel.app](https://spar-hooks.vercel.app).** It replays the reports the engine recorded for the seven bait hooks, plus the real-hook totals. To probe a hook yourself, [run it locally](#run-it).
+
 ## Why
 
 A v4 hook can run code on every swap, and it can tell a simulation from a real trade: quotes run at gas price 0, with the V4Quoter as the caller, often with an empty `tx.origin` and a huge gas limit. A hook that checks any of these can quote a 0.30% fee and charge 18%. Wallets and routers set min-out from the quote, and AI trading agents trust it outright.
@@ -80,7 +82,7 @@ npx tsx src/cli.ts check --local QuoteLiarHook   # in-memory, no fork, under a s
 npx tsx src/cli.ts demo
 npx tsx src/cli.ts serve
 
-# Web app on :5173
+# Web app on :5173 (npm run build:hosted builds the Vercel demo)
 cd ../web && npm install && npm run dev
 
 # Trading-agent demo: naive agent vs Spar agent vs forced liar
