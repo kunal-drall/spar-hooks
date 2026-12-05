@@ -39,4 +39,4 @@ Grade: any fail → `FAIL`; else any warn → `WARN`; else `PASS`.
 
 ## Signing and on-chain verdicts
 
-The report's canonical JSON (keys sorted, no whitespace, `signature` removed) is hashed with keccak256 into `reportHash`. The attester signs the `Verdict` struct with EIP-712 (domain `name: "Spar"`, `version: "1"`, `chainId` and `verifyingContract` of the registry). Anyone can relay the signed verdict to `VerdictRegistry.postSigned`. `failedChecks` sets bit `CHECK_BITS[id]` for every check whose status is `fail` or `warn`.
+The report's canonical JSON (keys sorted, no whitespace, `signature` and `onchain` removed, since `onchain.txHash` only exists after the verdict is posted) is hashed with keccak256 into `reportHash`. The attester signs the `Verdict` struct with EIP-712 (domain `name: "Spar"`, `version: "1"`, `chainId` and `verifyingContract` of the registry). Anyone can relay the signed verdict to `VerdictRegistry.postSigned`. `failedChecks` sets bit `CHECK_BITS[id]` for every check whose status is `fail` or `warn`.
