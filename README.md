@@ -12,7 +12,7 @@ A v4 hook can run code on every swap, and it can tell a simulation from a real t
 
 This is happening in the wild. 0x [analysed 84,163 hooks](https://0x.org/post/uniswap-v4-hooks-were-a-mistake) on six chains and classed 54.2% as malicious and 26.4% as likely malicious (the vendor's own figures). Enso's [Toxic Pools report](https://blog.enso.build/toxic-pools/) (July 2026) found an Ethereum pool that priced honestly only when `tx.origin` or `tx.gasprice` was 0, the way simulations run: 129,070 real swaps got less than quoted. The same report found a Polygon v4 hook that charged about 98.9% when gas price was above 100 gwei. Spar's variants include the zero gas price and empty `tx.origin` switches these cases used.
 
-Nothing in the stack checks behaviour today. Uniswap's hook list records code properties (`dynamicFee`, `upgradeable`, …) and has merged 5,394 hook PRs. The Trading API can switch hooked pools on or off, but can't exclude a single hook. Spar fills that gap.
+Nothing in Uniswap's own stack checks behaviour today. Uniswap's hook list records code properties (`dynamicFee`, `upgradeable`, …) and has merged 5,394 hook PRs. The Trading API can switch hooked pools on or off, but can't exclude a single hook. Spar fills that gap.
 
 | On our local fork, 0.1 ETH → SPRT | Quoted | Received | |
 |---|---|---|---|
