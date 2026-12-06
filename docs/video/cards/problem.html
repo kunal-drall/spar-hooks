@@ -1,0 +1,11 @@
+<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="base.css"><title>Problem</title>
+<div class="card">
+<h2>A hook can tell a quote from a real trade</h2>
+<div class="chips fade" style="animation-delay:.6s"><span class="chip">gas price 0</span><span class="chip">caller = V4Quoter</span><span class="chip">tx.origin empty</span><span class="chip">30M gas limit</span></div>
+<p class="fade" style="animation-delay:2.5s;font-size:28px;margin:0;max-width:1150px">Wallets and AI agents set their minimum output from the quote. A hook that checks these signals can quote a 0.30% fee and charge 18%.</p>
+<div class="row">
+<div class="ev fade" style="animation-delay:7s"><b>84,163 hooks</b>analysed by 0x: 54.2% flagged malicious, 26.4% likely malicious.<span class="src">0x.org/post/uniswap-v4-hooks-were-a-mistake · 0x's own figures</span></div>
+<div class="ev fade" style="animation-delay:10s"><b>129,070 swaps</b>got less than quoted from a pool that was honest only when tx.origin or gas price was 0.<span class="src">blog.enso.build/toxic-pools · July 2026</span></div>
+</div>
+<p class="fade" style="animation-delay:14s;font-size:26px;color:var(--ink2);margin-top:30px">Today routers review hooks by hand, or not at all. Spar checks what a hook does, not what its code claims.</p>
+</div>

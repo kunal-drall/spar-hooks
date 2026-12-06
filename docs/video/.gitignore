@@ -1,0 +1,7 @@
+node_modules/
+frames/
+frames.txt
+*.mp4
+*.jpg
+*.png
+package-lock.json

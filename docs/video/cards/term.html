@@ -1,0 +1,41 @@
+<!doctype html><meta charset="utf-8"><title>Terminal</title>
+<link rel="stylesheet" href="../node_modules/@xterm/xterm/css/xterm.css">
+<link rel="stylesheet" href="fonts.css">
+<style>html,body{margin:0;height:100%;background:#eff0ee}
+.win{position:absolute;left:40px;right:40px;top:28px;bottom:150px;background:#141310;border-radius:10px;box-shadow:0 10px 40px rgba(0,0,0,.25);overflow:hidden}
+.tb{height:34px;background:#26241f;display:flex;align-items:center;gap:8px;padding:0 14px;font:500 15px "IBM Plex Mono",monospace;color:#a29f93}
+.tb i{width:12px;height:12px;border-radius:50%;background:#555;display:inline-block}
+#t{position:absolute;top:44px;left:16px;right:8px;bottom:8px}</style>
+<div class="win"><div class="tb"><i></i><i></i><i></i>&nbsp; spar-hooks/agent — npm run trader -- --reset (recorded run, local fork)</div><div id="t"></div></div>
+<script src="../node_modules/@xterm/xterm/lib/xterm.js"></script>
+<script>
+const CAPS = {
+  start: "An AI trading agent gets one job: “swap 0.1 ETH for SPRT at the best price.” Seven pools, seven hooks.",
+  "1": "The best quote comes from pool A, our quote-lying bait hook.",
+  "2": "The naive agent trusts the best quote. It loses 17.7%.",
+  "3": "The Spar agent preflights every hook first. Three liars, a honeypot and an LP trap fail. It fills on the honest pool, exactly at its quote.",
+  "4": "Now force the liar through GuardedSwap anyway. The router itself reverts: HookNotCleared.",
+  "R": "Same 0.1 ETH: the Spar agent gets 18.2% more SPRT, from a pool with a worse quote."
+};
+const HOLD = { "2": 4500, "3": 5000, "4": 9000, "R": 6500 }; // extra pause before a section, so the last one can be read
+const term = new Terminal({ cols: 118, rows: 31, fontFamily: '"IBM Plex Mono", Menlo, monospace', fontSize: 17, lineHeight: 1.12,
+  theme: { background: "#141310", foreground: "#f1efe6" }, convertEol: true, scrollback: 2000 });
+term.open(document.getElementById("t"));
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+window.__play = async (data) => {
+  window.__cap && window.__cap(CAPS.start);
+  term.write("\x1b[1;32m$\x1b[0m npm run trader -- --reset\r\n");
+  await sleep(2500);
+  let prev = 0;
+  for (const [t, s] of data.chunks) {
+    const m = s.match(/━━ (\d|Result)/);
+    const key = m ? (m[1] === "Result" ? "R" : m[1]) : null;
+    await sleep(Math.max(0, t - prev)); prev = t;
+    if (key && HOLD[key]) await sleep(HOLD[key]);
+    if (key && CAPS[key]) window.__cap && window.__cap(CAPS[key]);
+    term.write(s);
+  }
+  await sleep(9000);
+  window.__done = true;
+};
+</script>

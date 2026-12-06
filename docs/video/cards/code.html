@@ -1,0 +1,22 @@
+<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="base.css"><title>GuardedSwap</title>
+<style>.code{background:#17150f;color:#f1efe6;font:400 17px/1.5 "IBM Plex Mono",monospace;padding:20px 0;border-top:8px solid var(--yellow);overflow:hidden}
+.code div{padding:0 28px;white-space:pre}.ln{display:inline-block;width:56px;color:#7d7a70;user-select:none}.c{color:#a9d18e}.hl{background:rgba(232,180,0,.16)}
+.path{font:600 20px "IBM Plex Mono",monospace;color:var(--ink2);margin:0 0 12px}</style>
+<div class="card" style="width:1400px;margin-bottom:110px"><h2 style="font-size:46px;margin-bottom:14px">The refusal is on-chain, in the router</h2>
+<p class="path">contracts/src/guard/GuardedSwap.sol · runs for every hop of every swap</p>
+<div class="code"><div><span class="ln">189</span>    function _checkHook(uint256 i, PoolKey calldata key, bool allowWarn) internal view returns (bytes memory) {</div>
+<div><span class="ln">190</span>        address hook = address(key.hooks);</div>
+<div><span class="ln">191</span><span class="c">        // 1. A hook without swap permissions in a static-fee pool cannot change the price.</span></div>
+<div><span class="ln">192</span>        if (!needsVerdict(hook, key.fee)) return &quot;&quot;;</div>
+<div class="hl"><span class="ln">193</span><span class="c">        // 2. Needs a Pass verdict (or Warn if allowed) for this chain.</span></div>
+<div class="hl"><span class="ln">194</span>        IVerdictRegistry.Verdict memory v = registry.verdictOf(block.chainid, hook);</div>
+<div class="hl"><span class="ln">195</span>        if (v.grade != IVerdictRegistry.Grade.Pass &amp;&amp; !(allowWarn &amp;&amp; v.grade == IVerdictRegistry.Grade.Warn)) {</div>
+<div class="hl"><span class="ln">196</span>            return abi.encodeWithSelector(HookNotCleared.selector, i, hook, v.grade);</div>
+<div class="hl"><span class="ln">197</span>        }</div>
+<div class="hl"><span class="ln">198</span><span class="c">        // 3. The code must be the code that was probed.</span></div>
+<div class="hl"><span class="ln">199</span>        bytes32 current = hook.codehash;</div>
+<div class="hl"><span class="ln">200</span>        if (current != v.codehash) {</div>
+<div class="hl"><span class="ln">201</span>            return abi.encodeWithSelector(HookCodeChanged.selector, i, hook, v.codehash, current);</div>
+<div class="hl"><span class="ln">202</span>        }</div>
+<div><span class="ln">203</span>        return &quot;&quot;;</div>
+<div><span class="ln">204</span>    }</div></div></div>
